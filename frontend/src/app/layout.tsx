@@ -48,7 +48,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   userScalable: false,
-  themeColor: "#ff003c",
+  themeColor: "#E30613",
 };
 
 import { ThemeProvider } from "@/components/ThemeProvider";
@@ -67,8 +67,8 @@ export default function RootLayout({
       <body className="antialiased bg-background text-foreground transition-colors duration-300 pb-16 md:pb-0">
         <ThemeProvider
           attribute="class"
-          defaultTheme="dark"
-          enableSystem
+          defaultTheme="light"
+          enableSystem={false}
           disableTransitionOnChange
         >
           <StoreProvider>

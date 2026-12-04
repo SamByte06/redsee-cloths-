@@ -23,25 +23,26 @@ const importData = async () => {
     await Product.deleteMany();
 
     const salt = await bcrypt.genSalt(10);
-    const adminPassword = await bcrypt.hash('password123', salt);
+    const superAdminPassword = await bcrypt.hash('12345678', salt);
+    const defaultPassword = await bcrypt.hash('password123', salt);
 
     const users = [
       {
-        name: 'Admin User',
-        email: 'admin@redsee.com',
-        password: adminPassword,
+        name: 'Sudhanshu Admin',
+        email: 'sudhanshu@redsee.com',
+        password: superAdminPassword,
         role: 'admin',
       },
       {
         name: 'Staff Member',
         email: 'staff@redsee.com',
-        password: adminPassword,
+        password: defaultPassword,
         role: 'coadmin',
       },
       {
         name: 'Regular Customer',
         email: 'user@redsee.com',
-        password: adminPassword,
+        password: defaultPassword,
         role: 'user',
       }
     ];

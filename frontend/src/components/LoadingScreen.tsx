@@ -17,7 +17,9 @@ export default function LoadingScreen({ onComplete }: LoadingScreenProps) {
   useEffect(() => {
     document.body.classList.add("overflow-hidden");
     startTimeRef.current = performance.now();
-    const DURATION = 1200; // total loading duration in ms
+    const DURATION = 400; // total loading duration in ms
+    let revealTimer: ReturnType<typeof setTimeout>;
+    let doneTimer: ReturnType<typeof setTimeout>;
 
     const tick = (now: number) => {
       const elapsed = now - startTimeRef.current;
@@ -27,17 +29,22 @@ export default function LoadingScreen({ onComplete }: LoadingScreenProps) {
       if (pct < 100) {
         rafRef.current = requestAnimationFrame(tick);
       } else {
-        setTimeout(() => setPhase("reveal"), 200);
-        setTimeout(() => {
+        revealTimer = setTimeout(() => setPhase("reveal"), 50);
+        doneTimer = setTimeout(() => {
           setPhase("done");
           document.body.classList.remove("overflow-hidden");
           onCompleteRef.current();
-        }, 900);
+        }, 250);
       }
     };
 
     rafRef.current = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafRef.current);
+    return () => {
+      cancelAnimationFrame(rafRef.current);
+      clearTimeout(revealTimer);
+      clearTimeout(doneTimer);
+      document.body.classList.remove("overflow-hidden");
+    };
   }, []);
 
   if (phase === "done") return null;
@@ -55,10 +62,9 @@ export default function LoadingScreen({ onComplete }: LoadingScreenProps) {
         alignItems: "center",
         justifyContent: "center",
         overflow: "hidden",
-        transition: phase === "reveal" ? "opacity 0.6s ease, transform 0.6s ease" : "none",
+        transition: phase === "reveal" ? "opacity 0.2s ease" : "none",
         opacity: phase === "reveal" ? 0 : 1,
-        transform: phase === "reveal" ? "scale(1.03)" : "scale(1)",
-        willChange: "opacity, transform",
+        willChange: "opacity",
       }}
     >
       {/* Grid bg — static, no animation */}
@@ -90,7 +96,6 @@ export default function LoadingScreen({ onComplete }: LoadingScreenProps) {
             color: "#ffffff",
             letterSpacing: "0.25em",
             lineHeight: 1,
-            animation: "logoReveal 1s cubic-bezier(0.22,1,0.36,1) forwards",
             textShadow: "0 0 30px rgba(255,0,51,0.4)",
           }}
         >
@@ -104,7 +109,6 @@ export default function LoadingScreen({ onComplete }: LoadingScreenProps) {
             color: "#ff0033",
             textTransform: "uppercase",
             marginTop: 8,
-            animation: "fadeIn 1s ease 0.6s both",
           }}
         >
           LUXURY STREETWEAR
@@ -142,7 +146,6 @@ export default function LoadingScreen({ onComplete }: LoadingScreenProps) {
           letterSpacing: "4px",
           color: "#444",
           textTransform: "uppercase",
-          animation: "fadeIn 1s ease 0.8s both",
         }}
         className="text-center w-full"
       >

@@ -4,11 +4,12 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { AppDispatch, RootState } from "@/store/store";
 import { fetchHomeData, setHasLoadedOnce } from "@/store/homeSlice";
+import { addToCart } from "@/store/cartSlice";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { 
-  ChevronRight, ChevronLeft, Clock, Zap, Star, ArrowRight, RefreshCw,
-  ShoppingBag, Search, MapPin, Crown, ShieldCheck, Truck, RotateCcw, Sparkles, Flame, Heart, User, Sun, Moon
+import {
+  ChevronRight, ChevronLeft, ArrowRight, RefreshCw,
+  ShoppingBag, Search, MapPin, ShieldCheck, Truck, Headphones, Heart, User, Sun, Moon, Mail, Check
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import ProductCard from "@/components/ProductCard";
@@ -17,7 +18,6 @@ import LoadingScreen from "@/components/LoadingScreen";
 import RecentlyViewedShelf from "@/components/RecentlyViewedShelf";
 import { optimizeImageUrl } from "@/lib/image";
 
-// Category circles curated for luxury streetwear (Men and Women circles removed per user request)
 const STYLE_CATEGORIES = [
   { name: "Oversized", slug: "oversized", img: "/overts.png" },
   { name: "Hoodies", slug: "hoodies", img: "/hoodie.png" },
@@ -27,201 +27,60 @@ const STYLE_CATEGORIES = [
   { name: "Jackets", slug: "jacket", img: "/jacket.png" },
 ];
 
-const BRANDS = [
-  "REDSEE STORE", "·", "LUXURY STREETWEAR", "·", "FW26 COLLECTION", "·",
-  "BORN IN DARKNESS", "·", "LIMITED DROPS", "·", "CYBERPUNK FASHION", "·",
-  "PREMIUM QUALITY", "·", "WORLDWIDE SHIPPING", "·", "EST. 2024", "·",
-];
-
-function BrandBar() {
-  return (
-    <div className="bg-zinc-50 dark:bg-[#0a0a0a] border-y border-zinc-200 dark:border-white/5 py-3 overflow-hidden relative transition-colors duration-300">
-      <div className="absolute left-0 top-0 bottom-0 w-20 bg-gradient-to-r from-zinc-50 dark:from-[#0a0a0a] to-transparent z-10 pointer-events-none" />
-      <div className="absolute right-0 top-0 bottom-0 w-20 bg-gradient-to-l from-zinc-50 dark:from-[#0a0a0a] to-transparent z-10 pointer-events-none" />
-      <div className="flex whitespace-nowrap animate-marquee w-max font-bebas text-xs md:text-sm tracking-[0.3em] uppercase">
-        {[...Array(2)].map((_, ri) => (
-          <div key={ri} className="flex">
-            {BRANDS.map((word, i) => (
-              <span
-                key={`${ri}-${i}`}
-                className={`px-4 ${
-                  word === "·" ? "text-[#ff0033] text-glow" : "text-zinc-700"
-                }`}
-              >
-                {word}
-              </span>
-            ))}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function BrandBarReverse() {
-  const words = ["NEW DROP", "·", "EXCLUSIVE", "·", "REDSEE STORE", "·", "LUXURY", "·", "DARK AESTHETICS", "·", "CYBERPUNK", "·", "STREETWEAR", "·"];
-  return (
-    <div className="bg-[#ff0033]/5 border-y border-[#ff0033]/10 py-2.5 overflow-hidden relative">
-      <div className="absolute left-0 top-0 bottom-0 w-16 bg-gradient-to-r from-white/20 dark:from-black/20 to-transparent z-10 pointer-events-none" />
-      <div className="absolute right-0 top-0 bottom-0 w-16 bg-gradient-to-l from-white/20 dark:from-black/20 to-transparent z-10 pointer-events-none" />
-      <div className="flex whitespace-nowrap animate-marquee-reverse w-max font-montserrat text-[10px] font-semibold tracking-widest uppercase">
-        {[...Array(2)].map((_, ri) => (
-          <div key={ri} className="flex items-center">
-            {words.map((word, i) => (
-              <span
-                key={`${ri}-${i}`}
-                className={`px-4 ${
-                  word === "·" ? "text-[#ff0033]" : "text-zinc-500"
-                }`}
-              >
-                {word}
-              </span>
-            ))}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function LookbookSection() {
-  const { lookbook } = useSelector((state: RootState) => state.home);
-
-  const fallbackItems = [
-    {
-      imageUrl: "https://images.unsplash.com/photo-1556821840-3a63f95609a7?w=600&q=80",
-      chapter: "CHAPTER 01",
-      title: "THE VOID",
-      span: "col-span-2 row-span-2 md:h-[450px]"
-    },
-    {
-      imageUrl: "https://images.unsplash.com/photo-1542272604-787c3835535d?w=600&q=80",
-      chapter: "CHAPTER 02",
-      title: "EARTH BOUND",
-      span: "col-span-1 row-span-1 md:h-[217px]"
-    },
-    {
-      imageUrl: "https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?w=600&q=80",
-      chapter: "CHAPTER 03",
-      title: "SHIMMER",
-      span: "col-span-1 row-span-1 md:h-[217px]"
-    },
-    {
-      imageUrl: "https://images.unsplash.com/photo-1624378439575-d8705ad7ae80?w=600&q=80",
-      chapter: "CHAPTER 04",
-      title: "ELECTRIC BLUE",
-      span: "col-span-1 row-span-1 md:h-[217px]"
-    },
-    {
-      imageUrl: "https://images.unsplash.com/photo-1618354691373-d851c5c3a990?w=600&q=80",
-      chapter: "CHAPTER 05",
-      title: "WATCHMAN",
-      span: "col-span-1 row-span-1 md:h-[217px]"
-    }
-  ];
-
-  const itemsToRender = lookbook && lookbook.length > 0 ? lookbook : fallbackItems;
-
-  return (
-    <section className="bg-zinc-50 dark:bg-[#080808] py-16 px-4 md:px-8 border-t border-zinc-200 dark:border-white/5 relative overflow-hidden transition-colors duration-300">
-      <div className="absolute -top-40 left-1/3 w-[500px] h-[500px] bg-[#ff0033]/3 rounded-full blur-[120px] pointer-events-none" />
-
-      <div className="max-w-7xl mx-auto">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-10 gap-4">
-          <div>
-            <span className="text-[10px] uppercase font-montserrat font-bold tracking-[0.2em] text-[#ff0033] block mb-1">
-              — Editorial Lookbook
-            </span>
-            <h2 className="text-4xl md:text-5xl font-bebas text-black dark:text-white tracking-widest uppercase">
-              REDSEE STORE <span className="text-[#ff0033] text-glow">STUDIOS</span>
-            </h2>
-          </div>
-          <p className="text-zinc-500 dark:text-zinc-400 text-xs font-poppins max-w-xs leading-relaxed">
-            A cinematic exploration of contemporary dark aesthetics, streetwear culture, and premium design details.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          {itemsToRender.map((item, idx) => (
-            <div
-              key={(item as any)._id || idx}
-              className={`relative overflow-hidden rounded-xl bg-zinc-950 border border-white/5 group aspect-square md:aspect-auto ${(item as any).span || ''}`}
-            >
-              <img
-                src={optimizeImageUrl(item.imageUrl, 600)}
-                alt={item.title}
-                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent opacity-80 group-hover:opacity-95 transition-opacity" />
-              
-              <div className="absolute bottom-4 left-4 right-4 translate-y-1 group-hover:translate-y-0 transition-transform">
-                <span className="text-[8px] font-montserrat font-bold tracking-widest text-[#ff0033] block mb-1 uppercase">
-                  {item.chapter}
-                </span>
-                <span className="text-sm font-bebas text-white tracking-wider block">
-                  {item.title}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
 export default function Home() {
   const dispatch = useDispatch<AppDispatch>();
   const router = useRouter();
-  
-  // Destructure all required shelves from Redux store
-  const { 
-    banners, 
-    justDropped, 
-    trendingNow, 
-    bestSellers, 
-    limitedDrops, 
-    offersForYou, 
+
+  const {
+    banners,
+    justDropped,
+    trendingNow,
+    bestSellers,
+    lookbook,
     categories,
     hasLoadedOnce,
-    loading 
+    loading
   } = useSelector((state: RootState) => state.home);
-  
+
   const { cartItems } = useSelector((state: RootState) => state.cart);
+  const { user } = useSelector((state: RootState) => state.auth);
   const cartCount = cartItems.reduce((acc, item) => acc + item.quantity, 0);
   const wishlistItems = useSelector((state: RootState) => state.wishlist.items) || [];
   const wishlistCount = wishlistItems.length;
 
-  // States
   const { resolvedTheme, setTheme } = useTheme();
   const [themeMounted, setThemeMounted] = useState(false);
-  
+
   useEffect(() => {
     setThemeMounted(true);
   }, []);
 
+  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     if (hasLoadedOnce) {
       setLoaded(true);
     }
   }, [hasLoadedOnce]);
 
-  const currentTheme = resolvedTheme || 'dark';
+  const currentTheme = resolvedTheme || 'light';
 
   const [currentBanner, setCurrentBanner] = useState(0);
   const [loadingTimedOut, setLoadingTimedOut] = useState(false);
   const [fetchError, setFetchError] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
-  const [carouselPaused, setCarouselPaused] = useState(false);
-  const [loaded, setLoaded] = useState(false);
   const [shrunk, setShrunk] = useState(false);
-  
-  // Refs for drag-to-scroll and swipe behaviors
+  const [bestSellerPage, setBestSellerPage] = useState(0);
+
+  // Newsletter state
+  const [newsletterEmail, setNewsletterEmail] = useState("");
+  const [newsletterStatus, setNewsletterStatus] = useState<"idle" | "error" | "subscribed">("idle");
+  const [newsletterMsg, setNewsletterMsg] = useState("");
+
+  // Shop the look feedback
+  const [lookAdded, setLookAdded] = useState(false);
+
+  // Mobile slider ref
   const sliderRef = useRef<HTMLDivElement>(null);
-  const isDragging = useRef(false);
-  const startX = useRef(0);
-  const scrollLeftState = useRef(0);
-  const dragDistance = useRef(0);
 
   // Dynamic filter states
   const [activeGenderTab, setActiveGenderTab] = useState<"men" | "women" | "accessories">("men");
@@ -231,6 +90,7 @@ export default function Home() {
 
   const handleGenderTabChange = useCallback((tab: "men" | "women" | "accessories") => {
     setActiveGenderTab(tab);
+    setBestSellerPage(0);
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
       url.searchParams.set('section', tab);
@@ -238,7 +98,6 @@ export default function Home() {
     }
   }, []);
 
-  // Restore gender tab from URL params on browser back navigation / load
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
@@ -249,13 +108,6 @@ export default function Home() {
     }
   }, []);
 
-  // Helper function to filter products client-side by gender
-  const getFilteredProducts = useCallback((productList: any[]) => {
-    if (!productList) return [];
-    return productList;
-  }, []);
-
-  // Reset slide index when gender changes to prevent errors
   useEffect(() => {
     setCurrentBanner(0);
   }, [activeGenderTab]);
@@ -288,25 +140,15 @@ export default function Home() {
     loadData();
   }, [loadData, retryCount]);
 
-  // Handle Header Shrinking on scroll with hysteresis to prevent fumbling/looping
   useEffect(() => {
     const handleScroll = () => {
       const currentScrollY = window.scrollY;
-      setShrunk((prev) => {
-        if (prev) {
-          // If already shrunk, only expand if scrolling back up near the top (e.g., < 40px)
-          return currentScrollY > 40;
-        } else {
-          // If not shrunk, only shrink if scrolled past a safe buffer (e.g., > 140px)
-          return currentScrollY > 140;
-        }
-      });
+      setShrunk((prev) => (prev ? currentScrollY > 40 : currentScrollY > 140));
     };
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  // Handle active filters and query database dynamically
   useEffect(() => {
     if (activeCategory === "all") {
       setFilteredProducts([]);
@@ -319,22 +161,17 @@ export default function Home() {
         let queryCategory = activeCategory;
         if (categories && categories.length > 0) {
           const matchedDbCat = categories.find((c: any) => c.slug === activeCategory);
-          if (matchedDbCat) {
-            queryCategory = matchedDbCat.name;
-          }
+          if (matchedDbCat) queryCategory = matchedDbCat.name;
         } else {
           const matchedFallbackCat = STYLE_CATEGORIES.find((c: any) => c.slug === activeCategory);
-          if (matchedFallbackCat) {
-            queryCategory = matchedFallbackCat.name;
-          }
+          if (matchedFallbackCat) queryCategory = matchedFallbackCat.name;
         }
 
-        let url = `/api/products?`;
-        const params: string[] = [];
-        params.push(`category=${encodeURIComponent(queryCategory)}`);
-        params.push(`section=${encodeURIComponent(activeGenderTab)}`);
-        
-        const { data } = await api.get(url + params.join("&"));
+        const params = [
+          `category=${encodeURIComponent(queryCategory)}`,
+          `section=${encodeURIComponent(activeGenderTab)}`
+        ];
+        const { data } = await api.get(`/api/products?${params.join("&")}`);
         setFilteredProducts(data);
       } catch (err) {
         console.error("Failed to fetch filtered products:", err);
@@ -347,7 +184,6 @@ export default function Home() {
     return () => clearTimeout(debounceFetch);
   }, [activeCategory, activeGenderTab, categories]);
 
-  // Detect location
   const handleAutoDetectLocation = () => {
     if (!navigator.geolocation) {
       alert("Geolocation is not supported by your browser");
@@ -371,34 +207,26 @@ export default function Home() {
               .replace(/\s+tehsil/gi, '')
               .replace(/\s+taluk[a]?/gi, '')
               .trim();
-            
-            let finalLoc = "";
-            if (pincode) {
-              finalLoc = `${city ? city + " " : ""}${pincode}`;
-            } else {
-              finalLoc = city || data.display_name?.split(',')[0] || "Detected Location";
-            }
+
+            const finalLoc = pincode
+              ? `${city ? city + " " : ""}${pincode}`
+              : (city || data.display_name?.split(',')[0] || "Detected Location");
             setDeliveryLocation(finalLoc);
             localStorage.setItem("redsee_delivery_location", finalLoc);
           } else {
-            const fallbackLoc = "Detected Location (400001)";
+            const fallbackLoc = "Mumbai 400001";
             setDeliveryLocation(fallbackLoc);
             localStorage.setItem("redsee_delivery_location", fallbackLoc);
           }
           setShowLocationModal(false);
         } catch (e) {
           console.error("Error reverse geocoding location:", e);
-          const fallbackLoc = "Bengaluru 560001";
-          setDeliveryLocation(fallbackLoc);
-          localStorage.setItem("redsee_delivery_location", fallbackLoc);
+          setShowLocationModal(false);
         } finally {
           setDetectingLocation(false);
         }
       },
       () => {
-        const fallbackLoc = "New Delhi 110001";
-        setDeliveryLocation(fallbackLoc);
-        localStorage.setItem("redsee_delivery_location", fallbackLoc);
         setDetectingLocation(false);
         setShowLocationModal(false);
       },
@@ -409,7 +237,7 @@ export default function Home() {
   const handleManualPincodeSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (pincodeInput.trim().length >= 4) {
-      const manualLoc = `Pincode: ${pincodeInput}`;
+      const manualLoc = `Pincode: ${pincodeInput.trim()}`;
       setDeliveryLocation(manualLoc);
       localStorage.setItem("redsee_delivery_location", manualLoc);
       setShowLocationModal(false);
@@ -417,33 +245,27 @@ export default function Home() {
     }
   };
 
-  // If loading takes longer than 8 seconds, stop showing skeletons and show fallback
   useEffect(() => {
     if (!loading) {
       setLoadingTimedOut(false);
       return;
     }
-    const timeout = setTimeout(() => {
-      setLoadingTimedOut(true);
-    }, 8000);
+    const timeout = setTimeout(() => setLoadingTimedOut(true), 8000);
     return () => clearTimeout(timeout);
   }, [loading]);
 
   const showLoading = loading && !loadingTimedOut && !fetchError;
 
-  // Filter banners based on active gender
   const filteredBanners = banners.filter((b: any) => {
     const title = (b.title || "").toLowerCase();
     const desc = (b.description || "").toLowerCase();
     if (activeGenderTab === "men") {
       return !title.includes("women") && !desc.includes("women");
-    } else {
-      return !title.includes("men") && !desc.includes("men") || title.includes("women") || desc.includes("women");
     }
+    return !title.includes("men") && !desc.includes("men") || title.includes("women") || desc.includes("women");
   });
 
-  // Curate circular categories dynamically from database, filter by gender tab and exclude subcategories
-  const displayCategoriesFiltered = categories && categories.length > 0 
+  const displayCategoriesFiltered = categories && categories.length > 0
     ? categories.filter((c: any) => !c.parentCategory && c.section?.toLowerCase() === activeGenderTab.toLowerCase())
     : [];
 
@@ -455,13 +277,12 @@ export default function Home() {
       }))
     : STYLE_CATEGORIES;
 
-  // Curate active promotional slides
-  const slides = filteredBanners.length > 0 ? filteredBanners : [
+  const defaultSlides = [
     {
       title: activeGenderTab === "men" ? "MEN'S URBAN EXCLUSIVES" : activeGenderTab === "women" ? "WOMEN'S CROWN DROPS" : "ACCESSORIES DROPS",
-      description: "Upgrade your streetwear rotation with premium luxury designs.",
-      imageUrl: activeGenderTab === "men" 
-        ? "https://images.unsplash.com/photo-1516257984-b1b4d707412e?auto=format&fit=crop&q=80&w=1000" 
+      description: "Stay ahead. Wear Redsee.",
+      imageUrl: activeGenderTab === "men"
+        ? "https://images.unsplash.com/photo-1516257984-b1b4d707412e?auto=format&fit=crop&q=80&w=1000"
         : activeGenderTab === "women"
           ? "https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&fit=crop&q=80&w=1000"
           : "https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?auto=format&fit=crop&q=80&w=1000",
@@ -469,281 +290,239 @@ export default function Home() {
     },
     {
       title: "BUY 1 HOODIE GET 1 TEE FREE",
-      description: "Exclusive Luxury Streetwear Promo • Limited Time Only",
+      description: "More Style. More Value.",
       imageUrl: "https://images.unsplash.com/photo-1556821840-3a63f95609a7?auto=format&fit=crop&q=80&w=1000",
-      linkUrl: "/shop"
-    },
-    {
-      title: "MID-SEASON ANNOUNCEMENT - 20% OFF",
-      description: "Use code REDSEE20 on checkout. Valid on all collections.",
-      imageUrl: "https://images.unsplash.com/photo-1558769132-cb1aea458c5e?auto=format&fit=crop&q=80&w=1000",
       linkUrl: "/shop"
     }
   ];
 
-  // Helper to center target slide card smoothly
+  const slides = filteredBanners.length > 0 ? filteredBanners : defaultSlides;
+  const desktopBanners = slides.slice(0, 2);
+
+  const sectionHref = activeGenderTab === "men" ? "/category/men" : activeGenderTab === "women" ? "/category/women" : "/category/accessories";
+
+  // Products for New Drops & Best Sellers (4 per row on desktop)
+  const newDropsList = (justDropped || []).slice(0, 4);
+  const allBestSellers = bestSellers || [];
+  const bestSellerPageCount = Math.max(1, Math.ceil(allBestSellers.length / 4));
+  const safeBestPage = bestSellerPage % bestSellerPageCount;
+  const visibleBestSellers = allBestSellers.slice(safeBestPage * 4, safeBestPage * 4 + 4);
+
+  // Shop The Look products (3 items from trending/bestSellers/justDropped)
+  const lookPool = [...(trendingNow || []), ...(bestSellers || []), ...(justDropped || [])];
+  const uniqueLookProducts = lookPool.filter(
+    (item, idx, arr) => item?._id && arr.findIndex((p) => p?._id === item._id) === idx
+  ).slice(0, 3);
+
+  const lookbookHeroImg =
+    (lookbook && lookbook[0]?.imageUrl) ||
+    "https://images.unsplash.com/photo-1556821840-3a63f95609a7?w=900&q=80";
+
+  const studiosImg =
+    (lookbook && lookbook[1]?.imageUrl) ||
+    "https://images.unsplash.com/photo-1618354691373-d851c5c3a990?w=900&q=80";
+
+  const handleShopThisLook = () => {
+    if (uniqueLookProducts.length === 0) {
+      router.push("/shop");
+      return;
+    }
+    uniqueLookProducts.forEach((product: any) => {
+      const img = typeof product.images?.[0] === 'string' ? product.images[0] : (product.images?.[0]?.url || '');
+      dispatch(addToCart({
+        product: product._id,
+        title: product.name,
+        image: img,
+        price: product.pricing?.finalPrice || 0,
+        quantity: 1,
+        size: product.variants?.[0]?.size || "M",
+        color: product.variants?.[0]?.color || "Black",
+      }));
+    });
+    setLookAdded(true);
+    setTimeout(() => {
+      setLookAdded(false);
+      router.push("/cart");
+    }, 600);
+  };
+
+  const handleNewsletterSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = newsletterEmail.trim();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(trimmed)) {
+      setNewsletterStatus("error");
+      setNewsletterMsg("Please enter a valid email address.");
+      return;
+    }
+    setNewsletterStatus("subscribed");
+    setNewsletterMsg("Subscribed to drop alerts.");
+    setNewsletterEmail("");
+  };
+
   const scrollToBanner = (idx: number) => {
     if (!sliderRef.current) return;
-    const container = sliderRef.current;
-    const children = container.children;
-    if (children[idx]) {
-      const child = children[idx] as HTMLElement;
-      const targetScrollLeft = child.offsetLeft - (container.clientWidth - child.clientWidth) / 2;
-      container.scrollTo({
-        left: targetScrollLeft,
-        behavior: 'smooth'
-      });
+    const child = sliderRef.current.children[idx] as HTMLElement | undefined;
+    if (child) {
+      sliderRef.current.scrollTo({ left: child.offsetLeft, behavior: 'smooth' });
       setCurrentBanner(idx);
     }
   };
 
-  const goToBanner = (dir: 'prev' | 'next') => {
-    if (!sliderRef.current || slides.length < 2) return;
-    const container = sliderRef.current;
-    const cardWidth = container.firstElementChild?.clientWidth || container.clientWidth;
-    const gap = 16;
-    const step = cardWidth + gap;
-
-    let targetScrollLeft = container.scrollLeft;
-    if (dir === 'next') {
-      targetScrollLeft += step;
-      // Loop if at the very end
-      if (targetScrollLeft >= container.scrollWidth - container.clientWidth - 20) {
-        targetScrollLeft = 0;
-      }
-    } else {
-      targetScrollLeft -= step;
-      // Loop if at the very start
-      if (targetScrollLeft <= 10) {
-        targetScrollLeft = container.scrollWidth - container.clientWidth;
-      }
-    }
-
-    container.scrollTo({
-      left: targetScrollLeft,
-      behavior: 'smooth'
-    });
-  };
-
-  // Carousel auto-rotate
-  useEffect(() => {
-    if (slides.length > 1 && !carouselPaused) {
-      const interval = setInterval(() => goToBanner('next'), 5000);
-      return () => clearInterval(interval);
-    }
-  }, [slides.length, carouselPaused]);
-
-  // Drag to scroll handlers (for laptop/mouse drag)
-  const handleMouseDown = (e: React.MouseEvent) => {
-    if (!sliderRef.current) return;
-    isDragging.current = true;
-    startX.current = e.pageX - sliderRef.current.offsetLeft;
-    scrollLeftState.current = sliderRef.current.scrollLeft;
-    dragDistance.current = 0;
-  };
-
-  const handleMouseMove = (e: React.MouseEvent) => {
-    if (!isDragging.current || !sliderRef.current) return;
-    e.preventDefault();
-    const x = e.pageX - sliderRef.current.offsetLeft;
-    const walk = (x - startX.current) * 1.5;
-    sliderRef.current.scrollLeft = scrollLeftState.current - walk;
-    dragDistance.current = Math.abs(x - startX.current);
-  };
-
-  const handleMouseUpOrLeave = () => {
-    isDragging.current = false;
-  };
-
-  // Detect which slide is currently centered and update indicator state
   const handleSliderScroll = () => {
     if (!sliderRef.current) return;
     const container = sliderRef.current;
-    const containerCenter = container.scrollLeft + container.clientWidth / 2;
-    const children = container.children;
-    let closestIndex = 0;
-    let minDistance = Infinity;
-
-    for (let i = 0; i < children.length; i++) {
-      const child = children[i] as HTMLElement;
-      const childCenter = child.offsetLeft + child.clientWidth / 2;
-      const distance = Math.abs(containerCenter - childCenter);
-      if (distance < minDistance) {
-        minDistance = distance;
-        closestIndex = i;
+    const center = container.scrollLeft + container.clientWidth / 2;
+    let closest = 0;
+    let minDiff = Infinity;
+    for (let i = 0; i < container.children.length; i++) {
+      const child = container.children[i] as HTMLElement;
+      const diff = Math.abs(center - (child.offsetLeft + child.clientWidth / 2));
+      if (diff < minDiff) {
+        minDiff = diff;
+        closest = i;
       }
     }
-
-    if (closestIndex !== currentBanner) {
-      setCurrentBanner(closestIndex);
-    }
-  };
-
-  const handleCardClick = (link: string) => {
-    if (dragDistance.current < 6) {
-      router.push(link);
-    }
+    if (closest !== currentBanner) setCurrentBanner(closest);
   };
 
   return (
-    <div className="bg-white dark:bg-[#0a0a0a] text-black dark:text-white min-h-screen pb-24 overflow-x-hidden transition-colors duration-300">
+    <div className="bg-white dark:bg-[#111111] text-[#111111] dark:text-white min-h-screen overflow-x-hidden transition-colors">
       {!hasLoadedOnce && (
-        <LoadingScreen 
+        <LoadingScreen
           onComplete={() => {
             setLoaded(true);
             dispatch(setHasLoadedOnce());
-          }} 
+          }}
         />
       )}
-      
-      <div 
-        style={{ 
-          opacity: loaded ? 1 : 0, 
-          transition: "opacity 0.6s ease 0.2s",
+
+      <div
+        style={{
+          opacity: loaded ? 1 : 0,
+          transition: "opacity 0.2s ease",
           pointerEvents: loaded ? "auto" : "none"
         }}
       >
-        
-        {/* ============ STICKY AUTO-SHRINKING HOMEPAGE HEADER ============ */}
-        <header className={`sticky top-0 z-40 bg-white/95 dark:bg-black/95 border-b border-zinc-200 dark:border-white/5 transition-all duration-300 backdrop-blur-md ${shrunk ? "py-2.5 shadow-[0_4px_20px_rgba(0,0,0,0.05)] dark:shadow-[0_4px_20px_rgba(0,0,0,0.8)]" : "py-4"}`}>
-          <div className="max-w-7xl mx-auto px-4 flex items-center justify-between gap-4">
-            
+        {/* ============ 1. STICKY HEADER ============ */}
+        <header className={`sticky top-0 z-40 bg-white dark:bg-[#111111] border-b border-[#E5E5E5] dark:border-[#262626] transition-all duration-200 ${shrunk ? "py-2.5" : "py-3.5"}`}>
+          <div className="max-w-7xl mx-auto px-4 md:px-6 flex items-center justify-between gap-4">
             {/* Logo */}
             <Link href="/" className="flex-shrink-0">
-              <img src={currentTheme === 'dark' ? '/logo-dark.png' : '/logo-light.png'} alt="REDSEE STORE" className={`transition-all duration-300 object-contain ${shrunk ? "h-6 md:h-7" : "h-8 md:h-9"}`} />
+              {themeMounted ? (
+                <img
+                  src={currentTheme === 'dark' ? '/logo-dark.png' : '/logo-light.png'}
+                  alt="REDSEE STORE"
+                  className={`transition-all duration-200 object-contain ${shrunk ? "h-7" : "h-8 md:h-9"}`}
+                />
+              ) : (
+                <div className="h-9 w-28" />
+              )}
             </Link>
 
-            {/* Centered Search Bar */}
-            <div 
+            {/* Search Bar */}
+            <div
               onClick={() => router.push('/search')}
-              className="flex-grow max-w-xl bg-zinc-100 dark:bg-white/5 border border-zinc-200 dark:border-white/10 rounded-lg px-4 py-2 flex items-center cursor-pointer hover:border-[#ff0033]/30 transition-colors"
+              className="flex-grow max-w-xl bg-[#F5F5F5] dark:bg-[#1A1A1A] border border-[#E5E5E5] dark:border-[#262626] rounded px-4 py-2 flex items-center cursor-pointer hover:border-[#111111] dark:hover:border-white/30 transition-colors"
             >
-              <Search size={15} className="text-zinc-500 dark:text-gray-500 mr-3 flex-shrink-0" />
-              <span className="font-poppins text-xs md:text-sm text-zinc-500 dark:text-gray-500 truncate select-none">Search products...</span>
+              <Search size={15} className="text-[#777777] mr-3 flex-shrink-0" />
+              <span className="text-xs md:text-sm text-[#777777] truncate select-none">Search products...</span>
             </div>
 
-            {/* Quick Actions (Theme, Cart, Profile) */}
-            <div className="flex items-center gap-2 md:gap-4 flex-shrink-0">
+            {/* Right Actions */}
+            <div className="flex items-center gap-1.5 md:gap-3 flex-shrink-0">
               {themeMounted && (
-                <button 
+                <button
                   onClick={() => setTheme(currentTheme === 'dark' ? 'light' : 'dark')}
-                  className="hidden md:flex p-2 rounded-full bg-zinc-100 dark:bg-white/5 text-zinc-600 dark:text-gray-400 hover:text-black dark:hover:text-white transition-colors relative"
+                  className="hidden md:flex p-2 text-[#111111] dark:text-white hover:text-[#E30613] transition-colors cursor-pointer"
                   aria-label="Toggle Theme"
                 >
-                  {currentTheme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+                  {currentTheme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
                 </button>
               )}
-              <Link href="/cart" className="hidden md:flex p-2 rounded-full bg-zinc-100 dark:bg-white/5 text-zinc-600 dark:text-gray-400 hover:text-black dark:hover:text-white transition-colors relative" aria-label="Cart">
-                <ShoppingBag size={16} />
-                {cartCount > 0 && (
-                  <span className="absolute -top-1 -right-1 bg-[#ff0033] text-white text-[9px] font-bold rounded-full w-4 h-4 flex items-center justify-center shadow-[0_0_8px_rgba(255,0,51,0.6)] animate-pulse">
-                    {cartCount}
+
+              <Link href="/wishlist" className="hidden md:flex p-2 text-[#111111] dark:text-white hover:text-[#E30613] transition-colors relative" aria-label="Wishlist">
+                <Heart size={18} />
+                {wishlistCount > 0 && (
+                  <span className="absolute top-0.5 right-0.5 bg-[#E30613] text-white text-[9px] font-bold rounded-full w-4 h-4 flex items-center justify-center">
+                    {wishlistCount > 9 ? '9+' : wishlistCount}
                   </span>
                 )}
               </Link>
-              <Link href="/profile" className="p-2 rounded-full bg-zinc-100 dark:bg-white/5 text-zinc-600 dark:text-gray-400 hover:text-black dark:hover:text-white transition-colors" aria-label="Profile">
-                <User size={16} />
+
+              <Link href="/cart" className="hidden md:flex p-2 text-[#111111] dark:text-white hover:text-[#E30613] transition-colors relative" aria-label="Cart">
+                <ShoppingBag size={18} />
+                {cartCount > 0 && (
+                  <span className="absolute top-0.5 right-0.5 bg-[#E30613] text-white text-[9px] font-bold rounded-full w-4 h-4 flex items-center justify-center">
+                    {cartCount > 9 ? '9+' : cartCount}
+                  </span>
+                )}
+              </Link>
+
+              <Link
+                href={user ? "/profile" : "/auth"}
+                className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-[#111111] dark:text-white hover:text-[#E30613] transition-colors"
+                aria-label="Account"
+              >
+                <User size={18} />
+                <span className="hidden sm:inline">{user ? user.name?.split(' ')[0] : 'Login'}</span>
               </Link>
             </div>
           </div>
 
-          {/* Inline filters for Men / Women / Accessories - Segmented sliding toggle control */}
-          <div className={`transition-all duration-300 overflow-hidden ${shrunk ? "max-h-0 opacity-0 pointer-events-none" : "max-h-16 opacity-100 mt-3 border-t border-zinc-200 dark:border-white/5"}`}>
-            <div className="flex justify-center px-4 py-2.5">
-              <div className="relative flex w-full max-w-sm bg-zinc-100 dark:bg-white/[0.03] border border-zinc-200 dark:border-white/10 rounded-full p-1 shadow-[inset_0_1px_3px_rgba(0,0,0,0.1)] dark:shadow-[inset_0_1px_3px_rgba(0,0,0,0.6)]">
-                {/* Sliding indicator */}
-                <div 
-                  className="absolute top-1 bottom-1 rounded-full bg-gradient-to-r from-[#ff0033] to-[#cc0029] shadow-[0_2px_12px_rgba(255,0,51,0.5)] transition-all duration-300 ease-out"
-                  style={{
-                    width: 'calc(33.33% - 4px)',
-                    left: activeGenderTab === 'men' 
-                      ? '4px' 
-                      : activeGenderTab === 'women' 
-                        ? 'calc(33.33% + 2px)' 
-                        : 'calc(66.66% + 2px)'
-                  }}
-                />
-                
+          {/* ============ 2. MEN / WOMEN / ACCESSORIES NAV ============ */}
+          <div className={`transition-all duration-200 overflow-hidden ${shrunk ? "max-h-0 opacity-0 pointer-events-none" : "max-h-14 opacity-100 mt-3 border-t border-[#E5E5E5] dark:border-[#262626]"}`}>
+            <div className="flex justify-center items-center gap-2 px-4 pt-2.5">
+              {(["men", "women", "accessories"] as const).map((tab) => (
                 <button
+                  key={tab}
                   onClick={() => {
-                    handleGenderTabChange('men');
+                    handleGenderTabChange(tab);
                     setActiveCategory('all');
                   }}
-                  className={`relative z-10 flex-1 py-1.5 text-xs font-montserrat font-bold tracking-widest uppercase text-center transition-colors duration-300 ${
-                    activeGenderTab === 'men' ? 'text-white' : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300'
+                  className={`px-5 py-1.5 text-xs font-bold uppercase tracking-wider rounded transition-colors cursor-pointer ${
+                    activeGenderTab === tab
+                      ? 'bg-[#E30613] text-white'
+                      : 'text-[#111111] dark:text-gray-300 hover:bg-[#F5F5F5] dark:hover:bg-[#1A1A1A]'
                   }`}
                 >
-                  Men
+                  {tab}
                 </button>
-                
-                <button
-                  onClick={() => {
-                    handleGenderTabChange('women');
-                    setActiveCategory('all');
-                  }}
-                  className={`relative z-10 flex-1 py-1.5 text-xs font-montserrat font-bold tracking-widest uppercase text-center transition-colors duration-300 ${
-                    activeGenderTab === 'women' ? 'text-white' : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300'
-                  }`}
-                >
-                  Women
-                </button>
-
-                <button
-                  onClick={() => {
-                    handleGenderTabChange('accessories');
-                    setActiveCategory('all');
-                  }}
-                  className={`relative z-10 flex-1 py-1.5 text-xs font-montserrat font-bold tracking-widest uppercase text-center transition-colors duration-300 ${
-                    activeGenderTab === 'accessories' ? 'text-white' : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300'
-                  }`}
-                >
-                  Accessories
-                </button>
-              </div>
+              ))}
             </div>
           </div>
         </header>
 
-        {/* Dynamic Filter Results Page (Shows when category filter active) */}
+        {/* Filtered Category View */}
         {activeCategory !== "all" ? (
-          <div className="px-4 py-8 max-w-7xl mx-auto animate-fadeIn">
-            <div className="flex justify-between items-center mb-8">
+          <div className="max-w-7xl mx-auto px-4 md:px-6 py-8 animate-fadeIn">
+            <div className="flex justify-between items-end mb-8 border-b border-[#E5E5E5] dark:border-[#262626] pb-4">
               <div>
-                <span className="text-[10px] uppercase font-montserrat font-bold tracking-[0.2em] text-[#ff0033] block mb-1">Filtered Collection</span>
-                <h2 className="text-3xl font-bebas text-white tracking-widest uppercase">
-                  {(() => {
-                    if (categories && categories.length > 0) {
-                      const found = categories.find((c: any) => c.slug === activeCategory);
-                      if (found) return found.name;
-                    }
-                    const fallback = STYLE_CATEGORIES.find((c: any) => c.slug === activeCategory);
-                    if (fallback) return fallback.name;
-                    return activeCategory;
-                  })()} • {activeGenderTab === "men" ? "Men's Collection" : "Women's Collection"}
+                <span className="text-[11px] uppercase font-bold tracking-wider text-[#E30613] block mb-1">Filtered Collection</span>
+                <h2 className="font-oswald text-3xl font-bold uppercase text-[#111111] dark:text-white">
+                  {activeCategory} — {activeGenderTab}
                 </h2>
               </div>
-              <button 
-                onClick={() => {
-                  setActiveCategory("all");
-                }}
-                className="text-xs font-montserrat uppercase tracking-wider text-gray-500 hover:text-white underline"
+              <button
+                onClick={() => setActiveCategory("all")}
+                className="text-xs font-semibold uppercase tracking-wider text-[#777777] hover:text-[#E30613] underline cursor-pointer"
               >
-                Clear Filters
+                Clear Filter
               </button>
             </div>
 
             {loadingFiltered ? (
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                {Array.from({ length: 8 }).map((_, i) => (
-                  <div key={i} className="w-full">
-                    <div className="aspect-[3/4] bg-zinc-200 dark:bg-white/5 rounded-xl mb-3 skeleton" />
-                    <div className="h-4 bg-zinc-200 dark:bg-white/5 rounded w-3/4 mb-2 skeleton" />
-                    <div className="h-4 bg-zinc-200 dark:bg-white/5 rounded w-1/2 skeleton" />
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <div key={i}>
+                    <div className="aspect-[3/4] skeleton rounded mb-3" />
+                    <div className="h-4 skeleton w-3/4 mb-2" />
+                    <div className="h-4 skeleton w-1/3" />
                   </div>
                 ))}
               </div>
             ) : filteredProducts.length > 0 ? (
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 {filteredProducts.map((product) => (
                   <ProductCard
                     key={product._id}
@@ -753,19 +532,16 @@ export default function Home() {
                     image={typeof product.images?.[0] === 'string' ? product.images[0] : (product.images?.[0]?.url || '')}
                     hoverImage={typeof product.images?.[1] === 'string' ? product.images[1] : (product.images?.[1]?.url || (typeof product.images?.[0] === 'string' ? product.images[0] : (product.images?.[0]?.url || '')))}
                     category={product.category}
-                    rating={5}
                     discount={product.pricing?.discountPercentage || 0}
                   />
                 ))}
               </div>
             ) : (
-              <div className="text-center py-24 bg-zinc-50 dark:bg-white/[0.01] rounded-xl border border-zinc-200 dark:border-white/5">
-                <p className="text-zinc-550 dark:text-gray-500 font-poppins text-sm mb-4">No drops matching this combination.</p>
-                <button 
-                  onClick={() => {
-                    setActiveCategory("all");
-                  }}
-                  className="bg-[#ff0033] text-white text-xs px-5 py-2.5 font-montserrat font-bold tracking-wider rounded uppercase hover:bg-red-700 transition-colors"
+              <div className="text-center py-16 bg-[#F5F5F5] dark:bg-[#1A1A1A] border border-[#E5E5E5] dark:border-[#262626] rounded">
+                <p className="text-[#777777] text-sm mb-4">No products found in this category.</p>
+                <button
+                  onClick={() => setActiveCategory("all")}
+                  className="bg-[#E30613] text-white text-xs px-5 py-2.5 font-bold uppercase tracking-wider rounded cursor-pointer"
                 >
                   Reset Filters
                 </button>
@@ -773,12 +549,10 @@ export default function Home() {
             )}
           </div>
         ) : (
-          /* Normal Flipkart-Inspired Homepage Flow */
-          <div className="animate-fadeIn">
-            
-            {/* ============ SECTION 1: CIRCULAR CATEGORIES ============ */}
-            <div className="bg-zinc-50 dark:bg-[#0b0b0b] border-b border-zinc-200 dark:border-white/5 py-6 transition-colors duration-300">
-              <div className="flex overflow-x-auto no-scrollbar px-4 gap-4 md:gap-8 md:justify-center">
+          <div>
+            {/* ============ 3. HORIZONTAL CATEGORY NAVIGATION ============ */}
+            <div className="bg-white dark:bg-[#111111] border-b border-[#E5E5E5] dark:border-[#262626] py-5">
+              <div className="max-w-7xl mx-auto flex overflow-x-auto no-scrollbar px-4 md:px-6 gap-5 md:gap-10 md:justify-center">
                 {displayCategories.map((cat) => (
                   <button
                     key={cat.slug}
@@ -789,12 +563,12 @@ export default function Home() {
                         router.push(`/category/${cat.slug}`);
                       }
                     }}
-                    className="flex flex-col items-center gap-2 min-w-[70px] cat-circle group cursor-pointer"
+                    className="flex flex-col items-center gap-2 min-w-[68px] group cursor-pointer"
                   >
-                    <div className="w-14 h-14 md:w-16 md:h-16 rounded-full overflow-hidden border border-zinc-200 dark:border-white/10 group-hover:border-[#ff0033]/60 transition-all duration-300 bg-zinc-200 dark:bg-[#141414]">
-                      <img src={optimizeImageUrl(cat.img, 150)} alt={cat.name} className="w-full h-full object-cover" />
+                    <div className="w-14 h-14 md:w-16 md:h-16 rounded-full overflow-hidden border border-[#E5E5E5] dark:border-[#262626] group-hover:border-[#E30613] transition-colors bg-[#F5F5F5] dark:bg-[#1A1A1A]">
+                      <img src={optimizeImageUrl(cat.img, 160)} alt={cat.name} className="w-full h-full object-cover" />
                     </div>
-                    <span className="text-[10px] md:text-[11px] font-montserrat font-semibold text-zinc-500 dark:text-gray-400 group-hover:text-black dark:group-hover:text-white transition-colors whitespace-nowrap uppercase">
+                    <span className="font-oswald text-xs font-semibold text-[#111111] dark:text-gray-200 group-hover:text-[#E30613] transition-colors whitespace-nowrap uppercase tracking-wide">
                       {cat.name}
                     </span>
                   </button>
@@ -802,256 +576,479 @@ export default function Home() {
               </div>
             </div>
 
-            {/* ============ SECTION 2: DELIVERY LOCATION BAR ============ */}
-            <div className="bg-zinc-100 dark:bg-[#0e0e0e] border-b border-zinc-200 dark:border-white/5 py-2.5 px-4 flex items-center justify-between text-[11px] font-poppins text-zinc-600 dark:text-gray-400 transition-colors duration-300">
-              <div className="max-w-7xl mx-auto w-full flex items-center justify-between">
-                <div className="flex items-center gap-1.5 truncate">
-                  <MapPin size={13} className="text-[#ff0033] flex-shrink-0" />
-                  <span className="truncate">Deliver to <strong className="text-black dark:text-white">{deliveryLocation}</strong></span>
+            {/* ============ 4. DELIVERY LOCATION BAR ============ */}
+            <div className="bg-[#F5F5F5] dark:bg-[#161616] border-b border-[#E5E5E5] dark:border-[#262626] py-2.5 px-4 md:px-6">
+              <div className="max-w-7xl mx-auto flex items-center justify-between text-xs">
+                <div className="flex items-center gap-1.5 truncate text-[#777777] dark:text-gray-400">
+                  <MapPin size={14} className="text-[#E30613] flex-shrink-0" />
+                  <span className="truncate">
+                    Deliver to <strong className="text-[#111111] dark:text-white font-semibold">{deliveryLocation}</strong>
+                  </span>
                 </div>
-                <button 
-                  onClick={() => setShowLocationModal(true)} 
-                  className="text-[#ff0033] font-montserrat font-bold uppercase tracking-wider text-[10px] hover:text-black dark:hover:text-white transition-all ml-2"
+                <button
+                  onClick={() => setShowLocationModal(true)}
+                  className="text-[#E30613] font-bold uppercase tracking-wider text-[11px] hover:underline ml-3 cursor-pointer flex-shrink-0"
                 >
                   Change Location
                 </button>
               </div>
             </div>
 
-            {/* ============ SECTION 3: COMPACT HERO SLIDER ============ */}
-            <div className="relative w-full mt-4">
+            {/* ============ 5. PROMOTIONAL HERO BANNERS ============ */}
+            <section className="max-w-7xl mx-auto px-4 md:px-6 pt-5 pb-8">
               {showLoading ? (
-                <div className="max-w-7xl mx-auto px-4 md:px-6">
-                  <div className="w-full h-[22vh] md:h-[32vh] rounded-2xl skeleton" />
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="h-[240px] md:h-[300px] skeleton rounded" />
+                  <div className="hidden md:block h-[300px] skeleton rounded" />
                 </div>
               ) : (
-                <div className="relative group w-full">
-                  {/* Scroll Container */}
-                  <div
-                    ref={sliderRef}
-                    onScroll={handleSliderScroll}
-                    onMouseDown={handleMouseDown}
-                    onMouseMove={handleMouseMove}
-                    onMouseUp={handleMouseUpOrLeave}
-                    onMouseLeave={handleMouseUpOrLeave}
-                    className="flex gap-4 overflow-x-auto px-4 md:px-8 py-2 snap-x snap-mandatory no-scrollbar cursor-grab active:cursor-grabbing select-none scroll-smooth"
-                  >
-                    {slides.map((item: any, idx: number) => {
+                <>
+                  {/* Desktop: 2-Up Promotional Grid */}
+                  <div className="hidden md:grid md:grid-cols-2 gap-4">
+                    {desktopBanners.map((item: any, idx: number) => {
                       const imgSrc = item.imageUrl || item.img || '';
                       const title = item.title || '';
                       const desc = item.description || item.sub || '';
-                      const link = item._id ? `/offers/${item._id}` : (item.linkUrl || item.link || item.href || '/shop');
+                      const link = item._id ? `/offers/${item._id}` : (item.linkUrl || '/shop');
 
                       return (
                         <div
                           key={idx}
-                          onClick={() => handleCardClick(link)}
-                          className="w-[85vw] md:w-[65vw] lg:w-[55vw] h-[22vh] md:h-[32vh] flex-shrink-0 snap-center rounded-2xl overflow-hidden relative border border-white/5 shadow-2xl transition-transform duration-300"
+                          onClick={() => router.push(link)}
+                          className="relative h-[300px] lg:h-[320px] rounded overflow-hidden bg-[#111111] border border-[#E5E5E5] dark:border-[#262626] cursor-pointer group"
                         >
                           <img
                             src={optimizeImageUrl(imgSrc, 1200)}
-                            alt={title || `Slide ${idx + 1}`}
-                            className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none"
-                            draggable={false}
+                            alt={title}
+                            className="absolute inset-0 w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
                           />
-
-                          {/* Gradients */}
-                          <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/20 to-black/85 pointer-events-none" />
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-transparent to-transparent pointer-events-none" />
-
-                          {/* Text Overlay */}
-                          <div className="absolute inset-0 flex flex-col justify-end p-4 md:p-8 z-10 w-full select-none">
-                            <span className="bg-[#ff0033] text-white text-[7px] md:text-[8px] font-montserrat font-bold uppercase tracking-widest px-1.5 py-0.5 rounded shadow-[0_0_10px_rgba(255,0,51,0.5)] w-max mb-1 md:mb-2">
-                              EXCLUSIVE DROP
+                          <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/40 to-transparent" />
+                          <div className="relative z-10 h-full flex flex-col justify-center p-8 max-w-md">
+                            <span className="bg-[#E30613] text-white text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-sm w-max mb-3">
+                              Exclusive Drop
                             </span>
-                            <h2 className="text-lg md:text-3xl lg:text-4xl font-bebas text-white tracking-wider leading-none mb-0.5 md:mb-1 uppercase text-glow">
+                            <h2 className="font-oswald text-3xl lg:text-4xl font-bold text-white uppercase leading-tight mb-2">
                               {title}
                             </h2>
-                            <p className="text-gray-300 text-[9px] md:text-xs font-poppins max-w-[95%] md:max-w-[80%] line-clamp-1 md:line-clamp-2 mb-2 md:mb-4">
+                            <p className="text-gray-200 text-xs lg:text-sm mb-5 line-clamp-2">
                               {desc}
                             </p>
-                            <div className="flex">
-                              <button 
-                                onClick={(e) => { e.stopPropagation(); handleCardClick(link); }}
-                                className="bg-[#ff0033] hover:bg-[#cc0029] text-white px-3 py-1 md:px-5 md:py-2 text-[9px] md:text-xs font-montserrat font-bold uppercase tracking-widest transition-all rounded shadow-md active:scale-95 cursor-pointer"
-                              >
-                                Shop Now
-                              </button>
-                            </div>
+                            <button
+                              onClick={(e) => { e.stopPropagation(); router.push(link); }}
+                              className="bg-[#E30613] hover:bg-[#c20510] text-white px-5 py-2.5 text-xs font-bold uppercase tracking-wider rounded-sm w-max flex items-center gap-2 transition-colors cursor-pointer"
+                            >
+                              <span>Shop Now</span>
+                              <ArrowRight size={14} />
+                            </button>
                           </div>
                         </div>
                       );
                     })}
                   </div>
 
-                  {/* Left / Right Controls */}
-                  {slides.length > 1 && (
-                    <>
-                      <button
-                        onClick={(e) => { e.stopPropagation(); goToBanner('prev'); }}
-                        className="absolute left-6 md:left-12 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/60 border border-white/10 flex items-center justify-center opacity-0 group-hover:opacity-100 hover:bg-black/90 transition-all z-20 cursor-pointer shadow-lg"
-                        aria-label="Previous slide"
-                      >
-                        <ChevronLeft size={20} className="text-white" />
-                      </button>
-                      <button
-                        onClick={(e) => { e.stopPropagation(); goToBanner('next'); }}
-                        className="absolute right-6 md:right-12 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/60 border border-white/10 flex items-center justify-center opacity-0 group-hover:opacity-100 hover:bg-black/90 transition-all z-20 cursor-pointer shadow-lg"
-                        aria-label="Next slide"
-                      >
-                        <ChevronRight size={20} className="text-white" />
-                      </button>
-                    </>
-                  )}
+                  {/* Mobile: Full-Width Horizontal Slider */}
+                  <div className="md:hidden">
+                    <div
+                      ref={sliderRef}
+                      onScroll={handleSliderScroll}
+                      className="flex gap-3 overflow-x-auto snap-x snap-mandatory no-scrollbar"
+                    >
+                      {slides.map((item: any, idx: number) => {
+                        const imgSrc = item.imageUrl || item.img || '';
+                        const title = item.title || '';
+                        const desc = item.description || item.sub || '';
+                        const link = item._id ? `/offers/${item._id}` : (item.linkUrl || '/shop');
 
-                  {/* Indicators */}
-                  {slides.length > 1 && (
-                    <div className="flex justify-center gap-1.5 mt-3">
-                      {slides.map((_: any, idx: number) => (
-                        <button
-                          key={idx}
-                          onClick={(e) => { e.stopPropagation(); scrollToBanner(idx); }}
-                          className={`rounded-full transition-all duration-300 ${
-                            idx === currentBanner
-                              ? 'w-6 h-2 bg-[#ff0033] shadow-[0_0_8px_rgba(255,0,51,0.6)]'
-                              : 'w-2 h-2 bg-white/40 hover:bg-white/70'
-                          }`}
-                          aria-label={`Go to slide ${idx + 1}`}
-                        />
-                      ))}
+                        return (
+                          <div
+                            key={idx}
+                            onClick={() => router.push(link)}
+                            className="w-full flex-shrink-0 snap-center h-[210px] rounded overflow-hidden relative bg-[#111111]"
+                          >
+                            <img
+                              src={optimizeImageUrl(imgSrc, 900)}
+                              alt={title}
+                              className="absolute inset-0 w-full h-full object-cover"
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/45 to-transparent" />
+                            <div className="relative z-10 h-full flex flex-col justify-end p-5">
+                              <span className="bg-[#E30613] text-white text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-sm w-max mb-2">
+                                Exclusive Drop
+                              </span>
+                              <h2 className="font-oswald text-2xl font-bold text-white uppercase leading-none mb-1">
+                                {title}
+                              </h2>
+                              <p className="text-gray-200 text-xs line-clamp-1 mb-3">{desc}</p>
+                              <span className="bg-[#E30613] text-white px-4 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-sm w-max inline-flex items-center gap-1.5">
+                                Shop Now <ArrowRight size={12} />
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
-                  )}
-                </div>
+
+                    {slides.length > 1 && (
+                      <div className="flex justify-center gap-1.5 mt-3">
+                        {slides.map((_: any, idx: number) => (
+                          <button
+                            key={idx}
+                            onClick={() => scrollToBanner(idx)}
+                            className={`h-1.5 rounded-full transition-all ${
+                              idx === currentBanner ? 'w-5 bg-[#E30613]' : 'w-1.5 bg-[#E5E5E5] dark:bg-[#333333]'
+                            }`}
+                            aria-label={`Slide ${idx + 1}`}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </>
               )}
-            </div>
+            </section>
 
-            <BrandBarReverse />
+            {/* ============ 6. NEW DROPS ============ */}
+            {(showLoading || newDropsList.length > 0) && (
+              <section className="max-w-7xl mx-auto px-4 md:px-6 py-8 border-t border-[#E5E5E5] dark:border-[#262626]">
+                <div className="flex items-end justify-between mb-6">
+                  <div>
+                    <h2 className="font-oswald text-2xl md:text-3xl font-bold uppercase text-[#111111] dark:text-white leading-none">
+                      New Drops
+                    </h2>
+                    <p className="text-xs text-[#777777] mt-1">Just Landed</p>
+                  </div>
+                  <Link
+                    href={sectionHref}
+                    className="text-xs font-bold text-[#E30613] uppercase tracking-wider flex items-center gap-1 hover:underline"
+                  >
+                    <span>View All</span>
+                    <ArrowRight size={13} />
+                  </Link>
+                </div>
 
-            {/* ============ CONTINUE SHOPPING / RECENTLY VIEWED ============ */}
+                {showLoading ? (
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                    {Array.from({ length: 4 }).map((_, i) => (
+                      <div key={i}>
+                        <div className="aspect-[3/4] skeleton rounded mb-3" />
+                        <div className="h-4 skeleton w-3/4 mb-2" />
+                        <div className="h-4 skeleton w-1/3" />
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+                    {newDropsList.map((product: any) => (
+                      <ProductCard
+                        key={product._id}
+                        id={product._id}
+                        name={product.name}
+                        price={product.pricing?.finalPrice || 0}
+                        image={typeof product.images?.[0] === 'string' ? product.images[0] : (product.images?.[0]?.url || '')}
+                        hoverImage={typeof product.images?.[1] === 'string' ? product.images[1] : (product.images?.[1]?.url || (typeof product.images?.[0] === 'string' ? product.images[0] : (product.images?.[0]?.url || '')))}
+                        category={product.category}
+                        discount={product.pricing?.discountPercentage || 0}
+                        badge="NEW"
+                      />
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+
+            {/* ============ 7. BEST SELLERS ============ */}
+            {(showLoading || visibleBestSellers.length > 0) && (
+              <section className="max-w-7xl mx-auto px-4 md:px-6 py-8 border-t border-[#E5E5E5] dark:border-[#262626]">
+                <div className="flex items-end justify-between mb-6">
+                  <div>
+                    <span className="inline-block bg-[#E30613] text-white text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-sm mb-1.5">
+                      Most Loved
+                    </span>
+                    <h2 className="font-oswald text-2xl md:text-3xl font-bold uppercase text-[#111111] dark:text-white leading-none">
+                      Best Sellers
+                    </h2>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <Link
+                      href={sectionHref}
+                      className="text-xs font-bold text-[#E30613] uppercase tracking-wider flex items-center gap-1 hover:underline"
+                    >
+                      <span>View All</span>
+                      <ArrowRight size={13} />
+                    </Link>
+                    {bestSellerPageCount > 1 && (
+                      <div className="hidden md:flex items-center gap-1.5">
+                        <button
+                          onClick={() => setBestSellerPage((p) => (p - 1 + bestSellerPageCount) % bestSellerPageCount)}
+                          className="w-7 h-7 rounded-full border border-[#E5E5E5] dark:border-[#262626] flex items-center justify-center text-[#111111] dark:text-white hover:border-[#111111] dark:hover:border-white cursor-pointer"
+                          aria-label="Previous best sellers"
+                        >
+                          <ChevronLeft size={14} />
+                        </button>
+                        <button
+                          onClick={() => setBestSellerPage((p) => (p + 1) % bestSellerPageCount)}
+                          className="w-7 h-7 rounded-full border border-[#E5E5E5] dark:border-[#262626] flex items-center justify-center text-[#111111] dark:text-white hover:border-[#111111] dark:hover:border-white cursor-pointer"
+                          aria-label="Next best sellers"
+                        >
+                          <ChevronRight size={14} />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {showLoading ? (
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                    {Array.from({ length: 4 }).map((_, i) => (
+                      <div key={i}>
+                        <div className="aspect-[3/4] skeleton rounded mb-3" />
+                        <div className="h-4 skeleton w-3/4 mb-2" />
+                        <div className="h-4 skeleton w-1/3" />
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+                    {visibleBestSellers.map((product: any) => (
+                      <ProductCard
+                        key={product._id}
+                        id={product._id}
+                        name={product.name}
+                        price={product.pricing?.finalPrice || 0}
+                        image={typeof product.images?.[0] === 'string' ? product.images[0] : (product.images?.[0]?.url || '')}
+                        hoverImage={typeof product.images?.[1] === 'string' ? product.images[1] : (product.images?.[1]?.url || (typeof product.images?.[0] === 'string' ? product.images[0] : (product.images?.[0]?.url || '')))}
+                        category={product.category}
+                        discount={product.pricing?.discountPercentage || 0}
+                        badge="BESTSELLER"
+                      />
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+
+            {/* ============ CONTINUE BROWSING ============ */}
             <RecentlyViewedShelf section={activeGenderTab} />
 
-            {/* ============ SECTION 4: JUST DROPPED ============ */}
-            <ProductShelf
-              title="Just Dropped"
-              subtitle="Latest releases & fresh designs"
-              products={getFilteredProducts(justDropped)}
-              loading={showLoading}
-              link={activeGenderTab === "men" ? "/category/men" : activeGenderTab === "women" ? "/category/women" : "/category/accessories"}
-            />
+            {/* ============ 8. SHOP THE LOOK ============ */}
+            {uniqueLookProducts.length > 0 && (
+              <section className="max-w-7xl mx-auto px-4 md:px-6 py-8 border-t border-[#E5E5E5] dark:border-[#262626]">
+                <h2 className="font-oswald text-2xl md:text-3xl font-bold uppercase text-[#111111] dark:text-white mb-6">
+                  Shop The Look
+                </h2>
 
-            {/* ============ SECTION 5: TRENDING NOW ============ */}
-            <ProductShelf
-              title="Trending Now"
-              subtitle="Hot picks & viral looks"
-              products={getFilteredProducts(trendingNow)}
-              loading={showLoading}
-              link={activeGenderTab === "men" ? "/category/men" : activeGenderTab === "women" ? "/category/women" : "/category/accessories"}
-            />
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+                  {/* Editorial Lifestyle Image */}
+                  <div className="lg:col-span-6 rounded overflow-hidden bg-[#111111] border border-[#E5E5E5] dark:border-[#262626] min-h-[260px] lg:min-h-[340px]">
+                    <img
+                      src={optimizeImageUrl(lookbookHeroImg, 1000)}
+                      alt="Shop The Look"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
 
-            {/* ============ SECTION 6: BEST SELLERS ============ */}
-            <ProductShelf
-              title="Best Sellers"
-              subtitle="Redsee Store classics & most wanted"
-              products={getFilteredProducts(bestSellers)}
-              loading={showLoading}
-              link={activeGenderTab === "men" ? "/category/men" : activeGenderTab === "women" ? "/category/women" : "/category/accessories"}
-            />
+                  {/* 3 Outfit Pieces + Action */}
+                  <div className="lg:col-span-6 flex flex-col justify-between gap-4">
+                    <div className="grid grid-cols-3 gap-2.5 md:gap-3">
+                      {uniqueLookProducts.map((product: any) => {
+                        const img = typeof product.images?.[0] === 'string' ? product.images[0] : (product.images?.[0]?.url || '');
+                        return (
+                          <Link
+                            key={product._id}
+                            href={`/product/${product._id}`}
+                            className="group bg-white dark:bg-[#161616] border border-[#E5E5E5] dark:border-[#262626] hover:border-[#111111] dark:hover:border-white/40 rounded overflow-hidden flex flex-col transition-colors"
+                          >
+                            <div className="aspect-[3/4] bg-[#F5F5F5] dark:bg-[#1A1A1A] overflow-hidden">
+                              <img
+                                src={optimizeImageUrl(img, 500)}
+                                alt={product.name}
+                                className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                              />
+                            </div>
+                            <div className="p-2.5">
+                              <h3 className="text-xs font-semibold text-[#111111] dark:text-white line-clamp-1 mb-1">
+                                {product.name}
+                              </h3>
+                              <span className="text-xs font-bold text-[#E30613]">
+                                ₹{Number(product.pricing?.finalPrice || 0).toLocaleString("en-IN")}
+                              </span>
+                            </div>
+                          </Link>
+                        );
+                      })}
+                    </div>
 
+                    <button
+                      onClick={handleShopThisLook}
+                      className="w-full bg-[#E30613] hover:bg-[#c20510] text-white py-3 rounded text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    >
+                      {lookAdded ? (
+                        <>
+                          <Check size={15} />
+                          <span>Added Look To Bag</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Shop This Look</span>
+                          <ArrowRight size={14} />
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </section>
+            )}
 
+            {/* ============ 9 & 10. REDSEE STORE STUDIOS + TRUST BADGES ============ */}
+            <section className="max-w-7xl mx-auto px-4 md:px-6 py-8 border-t border-[#E5E5E5] dark:border-[#262626]">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+                {/* Studios Editorial Banner */}
+                <div
+                  onClick={() => router.push('/categories')}
+                  className="lg:col-span-7 relative h-[190px] md:h-[210px] rounded overflow-hidden bg-[#111111] border border-[#E5E5E5] dark:border-[#262626] cursor-pointer group"
+                >
+                  <img
+                    src={optimizeImageUrl(studiosImg, 1000)}
+                    alt="Redsee Store Studios"
+                    className="absolute inset-0 w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/55 to-transparent" />
+                  <div className="relative z-10 h-full flex flex-col justify-center p-6 md:p-8">
+                    <h2 className="font-oswald text-2xl md:text-3xl font-bold text-white uppercase leading-none mb-1.5">
+                      Redsee Store Studios
+                    </h2>
+                    <p className="text-gray-300 text-xs mb-4">Fashion. Culture. You.</p>
+                    <span className="border border-white/40 text-white group-hover:bg-[#E30613] group-hover:border-[#E30613] px-4 py-2 text-[10px] font-bold uppercase tracking-wider rounded-sm w-max inline-flex items-center gap-2 transition-colors">
+                      Explore Lookbook <ArrowRight size={12} />
+                    </span>
+                  </div>
+                </div>
 
-            {/* ============ SECTION 9: LIMITED DROPS ============ */}
-            <LimitedDropShelf
-              title="Limited Drops"
-              subtitle="Scarcity releases - low stock alert"
-              products={getFilteredProducts(limitedDrops)}
-              loading={showLoading}
-            />
+                {/* Trust Badges */}
+                <div className="lg:col-span-5 grid grid-cols-3 gap-4 py-2">
+                  {[
+                    { title: "100% Secure Payments", icon: ShieldCheck },
+                    { title: "Fast Delivery Pan India", icon: Truck },
+                    { title: "Dedicated Support", icon: Headphones },
+                  ].map((item, idx) => {
+                    const Icon = item.icon;
+                    return (
+                      <div key={idx} className="flex flex-col items-center text-center px-2">
+                        <Icon size={24} className="text-[#E30613] mb-2.5" />
+                        <span className="font-oswald text-xs font-bold uppercase tracking-wide text-[#111111] dark:text-white leading-tight">
+                          {item.title}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </section>
 
-            {/* ============ SECTION 10: OFFERS FOR YOU ============ */}
-            <ProductShelf
-              title="Offers For You"
-              subtitle="Unmissable bargains & promo discounts"
-              products={getFilteredProducts(offersForYou)}
-              loading={showLoading}
-              link={activeGenderTab === "men" ? "/category/men" : activeGenderTab === "women" ? "/category/women" : "/category/accessories"}
-            />
+            {/* ============ 11. NEWSLETTER SUBSCRIPTION ============ */}
+            <section className="max-w-7xl mx-auto px-4 md:px-6 pt-2 pb-6">
+              <div className="bg-[#F5F5F5] dark:bg-[#161616] border border-[#E5E5E5] dark:border-[#262626] rounded px-5 py-5 md:px-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5">
+                  <div className="w-10 h-10 rounded border border-[#E5E5E5] dark:border-[#262626] bg-white dark:bg-[#111111] flex items-center justify-center flex-shrink-0">
+                    <Mail size={18} className="text-[#111111] dark:text-white" />
+                  </div>
+                  <div>
+                    <h3 className="font-oswald text-base md:text-lg font-bold uppercase text-[#111111] dark:text-white leading-tight">
+                      Join Our Newsletter
+                    </h3>
+                    <p className="text-xs text-[#777777]">Get exclusive drops, offers and more.</p>
+                  </div>
+                </div>
 
-
-
-            <BrandBar />
-
-            {/* ============ SECTION 12: EDITORIAL LOOKBOOK ============ */}
-            <LookbookSection />
+                <div className="w-full md:w-auto md:min-w-[400px]">
+                  <form onSubmit={handleNewsletterSubmit} className="flex gap-2">
+                    <input
+                      type="email"
+                      value={newsletterEmail}
+                      onChange={(e) => {
+                        setNewsletterEmail(e.target.value);
+                        if (newsletterStatus !== "idle") setNewsletterStatus("idle");
+                      }}
+                      placeholder="Enter your email address"
+                      className="flex-1 bg-white dark:bg-[#111111] border border-[#E5E5E5] dark:border-[#262626] rounded px-3.5 py-2.5 text-xs text-[#111111] dark:text-white outline-none focus:border-[#E30613]"
+                    />
+                    <button
+                      type="submit"
+                      className="bg-[#E30613] hover:bg-[#c20510] text-white px-5 py-2.5 rounded text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      Subscribe
+                    </button>
+                  </form>
+                  {newsletterStatus !== "idle" && (
+                    <p className={`text-[11px] mt-1.5 ${newsletterStatus === "error" ? "text-[#E30613]" : "text-green-600 dark:text-green-400"}`}>
+                      {newsletterMsg}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </section>
           </div>
         )}
 
-        {/* ============ SECTION 13: TRUST BADGES ============ */}
-        <div className="bg-zinc-50 dark:bg-[#0a0a0a] border-t border-zinc-200 dark:border-white/5 py-12 px-4 md:px-8 transition-colors duration-300">
-          <div className="max-w-4xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-6">
-            {[
-              { title: "Premium Quality", desc: "Crafted from choice materials", icon: Crown },
-              { title: "Secure Payments", desc: "100% encrypted checkout", icon: ShieldCheck },
-              { title: "Fast Delivery", desc: "Express delivery straight to door", icon: Truck },
-              { title: "Easy Returns", desc: "Hassle-free 4-day replacement", icon: RotateCcw },
-            ].map((item, idx) => {
-              const Icon = item.icon;
-              return (
-                <div key={idx} className="flex flex-col items-center text-center p-4 rounded-xl bg-white dark:bg-white/[0.01] border border-zinc-200 dark:border-white/5 shadow-sm dark:shadow-none">
-                  <div className="w-10 h-10 rounded-full bg-[#ff0033]/10 border border-[#ff0033]/20 flex items-center justify-center text-[#ff0033] mb-3">
-                    <Icon size={18} />
-                  </div>
-                  <h4 className="text-black dark:text-white text-xs font-montserrat font-bold uppercase tracking-wider mb-1">{item.title}</h4>
-                  <p className="text-zinc-500 dark:text-gray-500 text-[10px] font-poppins leading-relaxed">{item.desc}</p>
-                </div>
-              );
-            })}
+        {/* Error / Retry Banner */}
+        {(fetchError || loadingTimedOut) && (
+          <div className="max-w-7xl mx-auto px-4 md:px-6 mt-4">
+            <div className="bg-[#F5F5F5] dark:bg-[#1A1A1A] border border-[#E5E5E5] dark:border-[#262626] rounded px-4 py-3 flex items-center justify-between">
+              <p className="text-[#777777] text-xs">
+                {fetchError ? 'Could not load latest products.' : 'Loading is taking longer than usual.'}
+              </p>
+              <button
+                onClick={() => setRetryCount(c => c + 1)}
+                className="flex items-center gap-1.5 text-[#E30613] text-xs font-bold uppercase tracking-wider hover:underline cursor-pointer"
+              >
+                <RefreshCw size={12} /> Retry
+              </button>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* ============ PINCODE SELECTOR MODAL ============ */}
         {showLocationModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-fadeIn">
-            {/* Backdrop */}
-            <div 
-              className="absolute inset-0 bg-black/60"
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div
+              className="absolute inset-0 bg-black/50"
               onClick={() => setShowLocationModal(false)}
             />
+            <div className="relative bg-white dark:bg-[#161616] border border-[#E5E5E5] dark:border-[#262626] rounded w-full max-w-sm p-6 shadow-xl z-10">
+              <h3 className="font-oswald text-xl font-bold uppercase text-[#111111] dark:text-white mb-1">
+                Delivery Location
+              </h3>
+              <p className="text-[#777777] text-xs mb-5">
+                Select where you want your order delivered.
+              </p>
 
-            {/* Modal Body */}
-            <div 
-              className="relative bg-white dark:bg-[#111] border border-zinc-200 dark:border-white/10 rounded-2xl w-full max-w-sm p-6 shadow-2xl z-10 animate-fadeIn"
-            >
-              <h3 className="text-xl font-bebas text-black dark:text-white tracking-wider mb-2">Delivery Location</h3>
-              <p className="text-zinc-500 dark:text-gray-400 text-xs font-poppins mb-5">Select where you want your streetwear drops delivered.</p>
-
-              {/* Autodetect Button */}
               <button
                 onClick={handleAutoDetectLocation}
                 disabled={detectingLocation}
-                className="w-full bg-[#ff0033] text-white py-3 rounded-lg font-montserrat font-bold tracking-widest text-[11px] uppercase flex items-center justify-center space-x-2 transition-colors disabled:opacity-50 mb-4"
+                className="w-full bg-[#E30613] hover:bg-[#c20510] text-white py-2.5 rounded font-bold tracking-wider text-xs uppercase flex items-center justify-center gap-2 transition-colors disabled:opacity-50 mb-4 cursor-pointer"
               >
-                <MapPin size={14} className={detectingLocation ? "animate-bounce" : ""} />
+                <MapPin size={14} />
                 <span>{detectingLocation ? "Locating..." : "Use Current Location"}</span>
               </button>
 
               <div className="flex items-center my-4">
-                <hr className="flex-grow border-zinc-200 dark:border-white/5" />
-                <span className="px-3 text-[10px] font-montserrat text-zinc-400 dark:text-gray-500 uppercase tracking-widest">Or Enter Pincode</span>
-                <hr className="flex-grow border-zinc-200 dark:border-white/5" />
+                <hr className="flex-grow border-[#E5E5E5] dark:border-[#262626]" />
+                <span className="px-3 text-[10px] text-[#777777] uppercase tracking-wider font-semibold">Or Enter Pincode</span>
+                <hr className="flex-grow border-[#E5E5E5] dark:border-[#262626]" />
               </div>
 
-              {/* Manual Input */}
               <form onSubmit={handleManualPincodeSubmit} className="flex gap-2">
                 <input
                   type="text"
                   placeholder="e.g. 400001"
                   value={pincodeInput}
                   onChange={(e) => setPincodeInput(e.target.value)}
-                  className="flex-1 bg-zinc-100 dark:bg-black border border-zinc-200 dark:border-white/10 rounded-lg px-3 py-2.5 text-black dark:text-white text-xs font-poppins outline-none focus:border-[#ff0033] transition-colors"
+                  className="flex-1 bg-[#F5F5F5] dark:bg-[#111111] border border-[#E5E5E5] dark:border-[#262626] rounded px-3 py-2 text-xs text-[#111111] dark:text-white outline-none focus:border-[#E30613]"
                 />
                 <button
                   type="submit"
-                  className="bg-black dark:bg-white text-white dark:text-black hover:bg-[#ff0033] dark:hover:bg-[#ff0033] hover:text-white dark:hover:text-white px-4 rounded-lg font-montserrat font-bold text-xs uppercase transition-colors"
+                  className="bg-[#111111] dark:bg-white text-white dark:text-[#111111] hover:bg-[#E30613] hover:text-white px-4 rounded font-bold text-xs uppercase transition-colors cursor-pointer"
                 >
                   Apply
                 </button>
@@ -1059,150 +1056,7 @@ export default function Home() {
             </div>
           </div>
         )}
-
-        {/* Error / Retry Banner */}
-        {(fetchError || loadingTimedOut) && (
-          <div className="mx-4 mt-4 bg-[#1a0000] border border-[#ff0033]/20 rounded-lg px-4 py-3 flex items-center justify-between">
-            <p className="text-gray-400 text-xs font-poppins">
-              {fetchError ? 'Could not load latest products.' : 'Loading is taking longer than usual.'}
-            </p>
-            <button
-              onClick={() => setRetryCount(c => c + 1)}
-              className="flex items-center gap-1.5 text-[#ff0033] text-xs font-montserrat font-bold uppercase tracking-wider hover:text-white transition-colors"
-            >
-              <RefreshCw size={12} /> Retry
-            </button>
-          </div>
-        )}
-
       </div>
     </div>
-  );
-}
-
-// Reusable horizontal product shelf component
-interface ShelfProps {
-  title: string;
-  subtitle: string;
-  products: any[];
-  loading: boolean;
-  link: string;
-}
-
-function ProductShelf({ title, subtitle, products, loading, link }: ShelfProps) {
-  if (!loading && products.length === 0) return null;
-
-  return (
-    <section className="px-4 py-10 md:px-8 border-b border-zinc-200 dark:border-white/5 bg-white dark:bg-[#0a0a0a] relative overflow-hidden transition-colors duration-300">
-      {/* Subtle decorative glow */}
-      <div className="absolute top-0 right-0 w-[200px] h-[200px] bg-[#ff0033]/2 rounded-full blur-[90px] pointer-events-none" />
-      
-      <div className="max-w-7xl mx-auto">
-        <div className="flex justify-between items-end mb-6">
-          <div>
-            <span className="text-[10px] uppercase font-montserrat font-bold tracking-[0.2em] text-[#ff0033] block mb-1">
-              — {subtitle}
-            </span>
-            <h2 className="text-2xl md:text-3xl font-bebas text-black dark:text-white tracking-widest uppercase">
-              {title}
-            </h2>
-          </div>
-          <Link 
-            href={link} 
-            className="text-[10px] font-montserrat font-bold text-zinc-500 dark:text-gray-500 uppercase tracking-widest flex items-center hover:text-black dark:hover:text-white transition-colors"
-          >
-            View All <ChevronRight size={12} className="ml-0.5" />
-          </Link>
-        </div>
-
-        <div className="flex overflow-x-auto no-scrollbar pb-3 gap-4 snap-x snap-mandatory">
-          {loading ? (
-            Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="w-[170px] md:w-[220px] flex-shrink-0">
-                <div className="aspect-[3/4] bg-zinc-200 dark:bg-white/5 rounded-xl mb-3 skeleton" />
-                <div className="h-4 bg-zinc-200 dark:bg-white/5 rounded w-3/4 mb-2 skeleton" />
-                <div className="h-4 bg-zinc-200 dark:bg-white/5 rounded w-1/2 skeleton" />
-              </div>
-            ))
-          ) : (
-            products.map((product: any) => (
-              <div key={product._id} className="w-[170px] md:w-[220px] flex-shrink-0 snap-start">
-                <ProductCard
-                  id={product._id}
-                  name={product.name}
-                  price={product.pricing?.finalPrice || 0}
-                  image={typeof product.images?.[0] === 'string' ? product.images[0] : (product.images?.[0]?.url || '')}
-                  hoverImage={typeof product.images?.[1] === 'string' ? product.images[1] : (product.images?.[1]?.url || (typeof product.images?.[0] === 'string' ? product.images[0] : (product.images?.[0]?.url || '')))}
-                  category={product.category}
-                  rating={5}
-                  discount={product.pricing?.discountPercentage || 0}
-                />
-              </div>
-            ))
-          )}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// Limited drop scarcity alert shelf
-function LimitedDropShelf({ title, subtitle, products, loading }: { title: string; subtitle: string; products: any[]; loading: boolean }) {
-  if (!loading && products.length === 0) return null;
-
-  return (
-    <section className="px-4 py-10 md:px-8 border-b border-zinc-200 dark:border-white/5 bg-zinc-50 dark:bg-[#0b0b0b] relative overflow-hidden transition-colors duration-300">
-      <div className="absolute top-0 left-0 w-[300px] h-[300px] bg-[#ff0033]/2 rounded-full blur-[120px] pointer-events-none" />
-      
-      <div className="max-w-7xl mx-auto">
-        <div className="flex items-center gap-2 mb-6">
-          <Flame size={18} className="text-[#ff0033] animate-pulse" />
-          <div>
-            <span className="text-[10px] uppercase font-montserrat font-bold tracking-[0.2em] text-[#ff0033] block mb-0.5">
-              — {subtitle}
-            </span>
-            <h2 className="text-2xl md:text-3xl font-bebas text-black dark:text-white tracking-widest uppercase">
-              {title}
-            </h2>
-          </div>
-        </div>
-
-        <div className="flex overflow-x-auto no-scrollbar pb-3 gap-4 snap-x snap-mandatory">
-          {loading ? (
-            Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="w-[170px] md:w-[220px] flex-shrink-0">
-                <div className="aspect-[3/4] bg-zinc-200 dark:bg-white/5 rounded-xl mb-3 skeleton" />
-                <div className="h-4 bg-zinc-200 dark:bg-white/5 rounded w-3/4 mb-2 skeleton" />
-                <div className="h-4 bg-zinc-200 dark:bg-white/5 rounded w-1/2 skeleton" />
-              </div>
-            ))
-          ) : (
-            products.map((product: any, idx: number) => {
-              const left = product.totalStock !== undefined 
-                ? product.totalStock 
-                : (product.variants?.reduce((acc: number, v: any) => acc + (v.stock || 0), 0) || 0);
-              return (
-                <div key={product._id} className="w-[170px] md:w-[220px] flex-shrink-0 snap-start relative">
-                  <ProductCard
-                    id={product._id}
-                    name={product.name}
-                    price={product.pricing?.finalPrice || 0}
-                    image={typeof product.images?.[0] === 'string' ? product.images[0] : (product.images?.[0]?.url || '')}
-                    hoverImage={typeof product.images?.[1] === 'string' ? product.images[1] : (product.images?.[1]?.url || (typeof product.images?.[0] === 'string' ? product.images[0] : (product.images?.[0]?.url || '')))}
-                    category={product.category}
-                    rating={4.9}
-                    discount={product.pricing?.discountPercentage || 0}
-                  />
-                  <div className="absolute bottom-[108px] left-2 bg-black/85 backdrop-blur-md px-2 py-0.5 rounded border border-[#ff0033]/30 text-[8px] font-bold text-white tracking-wider flex items-center gap-1 z-10 shadow-[0_0_8px_rgba(255,0,51,0.2)]">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#ff0033] animate-ping" />
-                    ONLY {left} LEFT
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
-      </div>
-    </section>
   );
 }

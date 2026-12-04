@@ -162,7 +162,7 @@ const googleSignup = async (req, res) => {
     }
 
     let role = 'user';
-    if (email === 'admin@redsee.com') role = 'admin';
+    if (email === 'sudhanshu@redsee.com') role = 'admin';
     else if (email === 'staff@redsee.com') role = 'coadmin';
 
     user = await User.create({
@@ -286,7 +286,7 @@ const sendEmailOtp = async (req, res) => {
     const otpExpire = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
 
     let role = 'user';
-    if (email === 'admin@redsee.com') role = 'admin';
+    if (email === 'sudhanshu@redsee.com') role = 'admin';
     else if (email === 'staff@redsee.com') role = 'coadmin';
 
     if (user) {

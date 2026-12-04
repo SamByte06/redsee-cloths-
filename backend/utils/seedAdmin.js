@@ -3,22 +3,36 @@ const bcrypt = require('bcryptjs');
 
 const seedAdmin = async () => {
     try {
-        const adminEmail = 'himanshu4admin9@redsee.com';
+        const adminEmail = 'sudhanshu@redsee.com';
+
+        // Remove all other existing Super Admin accounts
+        const removed = await User.deleteMany({ role: 'admin', email: { $ne: adminEmail } });
+        if (removed.deletedCount > 0) {
+            console.log(`Removed ${removed.deletedCount} existing Super Admin account(s).`);
+        }
+
+        const salt = await bcrypt.genSalt(10);
+        const hashedPassword = await bcrypt.hash('12345678', salt);
+
         const existingAdmin = await User.findOne({ email: adminEmail });
-        
         if (!existingAdmin) {
-            const salt = await bcrypt.genSalt(10);
-            const hashedPassword = await bcrypt.hash('6Meow#ghop#ghop9', salt);
-            
             await User.create({
-                name: 'Himanshu Admin',
+                name: 'Sudhanshu Admin',
                 email: adminEmail,
                 password: hashedPassword,
                 role: 'admin',
                 hasPassword: true,
                 isVerified: true
             });
-            console.log('Super Admin account seeded successfully.');
+            console.log('Super Admin account (sudhanshu@redsee.com) seeded successfully.');
+        } else {
+            existingAdmin.name = existingAdmin.name || 'Sudhanshu Admin';
+            existingAdmin.password = hashedPassword;
+            existingAdmin.role = 'admin';
+            existingAdmin.hasPassword = true;
+            existingAdmin.isVerified = true;
+            await existingAdmin.save();
+            console.log('Super Admin account (sudhanshu@redsee.com) updated successfully.');
         }
 
         const coadminEmail = 'sudhanshu4coadmin9@redsee.com';
