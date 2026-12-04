@@ -42,15 +42,27 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   return (
     <div className="flex flex-col md:flex-row min-h-screen bg-background text-foreground">
       {/* Mobile Header Bar */}
-      <header className="md:hidden sticky top-0 z-40 bg-zinc-950/95 backdrop-blur-md border-b border-zinc-200 dark:border-white/5 flex items-center justify-between px-4 py-3">
-        <h2 className="text-xl font-bebas tracking-widest text-[#ff0033]">
-          STAFF PANEL
-        </h2>
-        <button 
-          onClick={() => setMobileMenuOpen(true)}
-          className="text-foreground p-2 rounded-lg hover:bg-white/5 transition-colors cursor-pointer"
+      <header className="md:hidden sticky top-0 z-40 bg-[#111111] text-white border-b border-[#262626] flex items-center justify-between px-4 py-3">
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label="Open menu"
+            className="text-white p-1.5 -ml-1.5 rounded hover:bg-white/10 transition-colors cursor-pointer"
+          >
+            <Menu size={22} />
+          </button>
+          <h2 className="text-xl font-bebas tracking-wider text-[#E30613]">
+            STAFF PANEL
+          </h2>
+        </div>
+
+        <button
+          onClick={handleLogout}
+          aria-label="Logout"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#E30613] hover:bg-[#c20510] text-white text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
         >
-          <Menu size={22} />
+          <LogOut size={14} />
+          <span>Logout</span>
         </button>
       </header>
 
@@ -155,48 +167,48 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       </AnimatePresence>
 
       {/* Desktop Sidebar */}
-      <aside className="w-64 glassmorphism-dark border-r border-border hidden md:flex flex-col p-6 h-screen sticky top-0">
-        <h2 className="text-2xl font-bebas tracking-widest mb-8 text-[#ff0033]">
+      <aside className="w-64 bg-[#111111] text-white border-r border-[#262626] hidden md:flex flex-col p-6 h-screen sticky top-0">
+        <h2 className="text-2xl font-bebas tracking-widest mb-8 text-[#E30613]">
           STAFF PANEL
         </h2>
         
         <nav className="flex-1 space-y-4 overflow-y-auto no-scrollbar pb-6">
-          <Link href="/admin" className="flex items-center text-foreground/70 hover:text-foreground hover:bg-foreground/5 p-3 rounded-lg transition-all">
+          <Link href="/admin" className="flex items-center text-gray-300 hover:text-white hover:bg-white/5 p-3 rounded-lg transition-all">
             <LayoutDashboard size={20} className="mr-3" /> Dashboard
           </Link>
-          <Link href="/admin/products" className="flex items-center text-foreground/70 hover:text-foreground hover:bg-foreground/5 p-3 rounded-lg transition-all">
+          <Link href="/admin/products" className="flex items-center text-gray-300 hover:text-white hover:bg-white/5 p-3 rounded-lg transition-all">
             <Package size={20} className="mr-3" /> Products
           </Link>
-          <Link href="/admin/inventory" className="flex items-center text-foreground/70 hover:text-foreground hover:bg-foreground/5 p-3 rounded-lg transition-all">
+          <Link href="/admin/inventory" className="flex items-center text-gray-300 hover:text-white hover:bg-white/5 p-3 rounded-lg transition-all">
             <Archive size={20} className="mr-3" /> Inventory
           </Link>
-          <Link href="/admin/categories" className="flex items-center text-foreground/70 hover:text-foreground hover:bg-foreground/5 p-3 rounded-lg transition-all">
+          <Link href="/admin/categories" className="flex items-center text-gray-300 hover:text-white hover:bg-white/5 p-3 rounded-lg transition-all">
             <Tags size={20} className="mr-3" /> Categories
           </Link>
-          <Link href="/admin/banners" className="flex items-center text-foreground/70 hover:text-foreground hover:bg-foreground/5 p-3 rounded-lg transition-all">
+          <Link href="/admin/banners" className="flex items-center text-gray-300 hover:text-white hover:bg-white/5 p-3 rounded-lg transition-all">
             <Sparkles size={20} className="mr-3" /> Manage Banners
           </Link>
-          <Link href="/admin/studio" className="flex items-center text-foreground/70 hover:text-foreground hover:bg-foreground/5 p-3 rounded-lg transition-all">
+          <Link href="/admin/studio" className="flex items-center text-gray-300 hover:text-white hover:bg-white/5 p-3 rounded-lg transition-all">
             <Camera size={20} className="mr-3" /> Studio Management
           </Link>
-          <Link href="/admin/orders" className="flex items-center text-foreground/70 hover:text-foreground hover:bg-foreground/5 p-3 rounded-lg transition-all">
+          <Link href="/admin/orders" className="flex items-center text-gray-300 hover:text-white hover:bg-white/5 p-3 rounded-lg transition-all">
             <ShoppingBag size={20} className="mr-3" /> Orders
           </Link>
-          <Link href="/admin/discounts" className="flex items-center text-foreground/70 hover:text-foreground hover:bg-foreground/5 p-3 rounded-lg transition-all">
+          <Link href="/admin/discounts" className="flex items-center text-gray-300 hover:text-white hover:bg-white/5 p-3 rounded-lg transition-all">
             <BadgePercent size={20} className="mr-3" /> Discounts
           </Link>
-          <Link href="/admin/support" className="flex items-center text-foreground/70 hover:text-foreground hover:bg-foreground/5 p-3 rounded-lg transition-all">
+          <Link href="/admin/support" className="flex items-center text-gray-300 hover:text-white hover:bg-white/5 p-3 rounded-lg transition-all">
             <Headphones size={20} className="mr-3" /> Support
           </Link>
-          <Link href="/admin/reviews" className="flex items-center text-foreground/70 hover:text-foreground hover:bg-foreground/5 p-3 rounded-lg transition-all">
+          <Link href="/admin/reviews" className="flex items-center text-gray-300 hover:text-white hover:bg-white/5 p-3 rounded-lg transition-all">
             <Star size={20} className="mr-3" /> Reviews
           </Link>
           {isAdmin && (
             <>
-              <Link href="/admin/users" className="flex items-center text-foreground/70 hover:text-foreground hover:bg-foreground/5 p-3 rounded-lg transition-all">
+              <Link href="/admin/users" className="flex items-center text-gray-300 hover:text-white hover:bg-white/5 p-3 rounded-lg transition-all">
                 <Users size={20} className="mr-3" /> Staff Management
               </Link>
-              <Link href="/admin/settings" className="flex items-center text-foreground/70 hover:text-foreground hover:bg-foreground/5 p-3 rounded-lg transition-all">
+              <Link href="/admin/settings" className="flex items-center text-gray-300 hover:text-white hover:bg-white/5 p-3 rounded-lg transition-all">
                 <Settings size={20} className="mr-3" /> Settings
               </Link>
             </>
@@ -204,23 +216,23 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </nav>
 
         {/* User section at bottom of Desktop Sidebar */}
-        <div className="mt-auto pt-6 border-t border-border flex flex-col space-y-4">
+        <div className="mt-auto pt-6 border-t border-[#262626] flex flex-col space-y-4">
           <Link 
             href="/admin/profile" 
             className="flex items-center space-x-3 p-2 rounded-lg hover:bg-white/5 transition-all group cursor-pointer"
             title="View Profile"
           >
-            <div className="w-10 h-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-[#ff0033] group-hover:border-[#ff0033]/50 transition-colors">
+            <div className="w-10 h-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-[#E30613] group-hover:border-[#E30613]/50 transition-colors">
               <User size={20} />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-poppins font-medium text-foreground truncate group-hover:text-[#ff0033] transition-colors">{user.name}</p>
-              <p className="text-[10px] font-montserrat uppercase tracking-widest text-zinc-500">{user.role}</p>
+              <p className="text-sm font-poppins font-medium text-white truncate group-hover:text-[#E30613] transition-colors">{user.name}</p>
+              <p className="text-[10px] font-montserrat uppercase tracking-widest text-zinc-400">{user.role}</p>
             </div>
           </Link>
           <button 
             onClick={handleLogout}
-            className="flex items-center justify-center space-x-2 w-full bg-white/5 hover:bg-[#ff0033]/10 text-zinc-600 dark:text-gray-400 hover:text-[#ff0033] py-2.5 rounded-lg text-xs font-montserrat font-bold tracking-widest uppercase transition-colors border border-zinc-200 dark:border-white/10 hover:border-[#ff0033]/20 cursor-pointer"
+            className="flex items-center justify-center space-x-2 w-full bg-white/5 hover:bg-[#E30613] text-gray-200 hover:text-white py-2.5 rounded-lg text-xs font-montserrat font-bold tracking-widest uppercase transition-colors border border-white/10 cursor-pointer"
           >
             <LogOut size={14} />
             <span>Logout</span>
