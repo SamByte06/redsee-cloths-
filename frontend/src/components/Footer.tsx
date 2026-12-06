@@ -15,7 +15,7 @@ const Footer = () => {
   if (pathname?.startsWith('/admin')) return null;
 
   return (
-    <footer className="bg-[#111111] text-white border-t border-[#262626] pt-12 pb-24 md:pb-8 mt-12">
+    <footer className="bg-[#111111] text-white border-t border-[#262626] pt-12 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-8 mt-12">
       <div className="max-w-7xl mx-auto px-4 md:px-6">
         {/* Main Footer Grid */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-10 mb-10 items-start">

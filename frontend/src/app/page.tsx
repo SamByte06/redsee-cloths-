@@ -68,7 +68,6 @@ export default function Home() {
   const [loadingTimedOut, setLoadingTimedOut] = useState(false);
   const [fetchError, setFetchError] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
-  const [shrunk, setShrunk] = useState(false);
   const [bestSellerPage, setBestSellerPage] = useState(0);
 
   // Newsletter state
@@ -139,15 +138,6 @@ export default function Home() {
   useEffect(() => {
     loadData();
   }, [loadData, retryCount]);
-
-  useEffect(() => {
-    const handleScroll = () => {
-      const currentScrollY = window.scrollY;
-      setShrunk((prev) => (prev ? currentScrollY > 40 : currentScrollY > 140));
-    };
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
 
   useEffect(() => {
     if (activeCategory === "all") {
@@ -387,7 +377,7 @@ export default function Home() {
   };
 
   return (
-    <div className="bg-white dark:bg-[#111111] text-[#111111] dark:text-white min-h-screen overflow-x-hidden transition-colors">
+    <div className="bg-white dark:bg-[#111111] text-[#111111] dark:text-white min-h-screen overflow-x-clip transition-colors">
       {!hasLoadedOnce && (
         <LoadingScreen
           onComplete={() => {
@@ -404,33 +394,35 @@ export default function Home() {
           pointerEvents: loaded ? "auto" : "none"
         }}
       >
-        {/* ============ 1. STICKY HEADER ============ */}
-        <header className={`sticky top-0 z-40 bg-white dark:bg-[#111111] border-b border-[#E5E5E5] dark:border-[#262626] transition-all duration-200 ${shrunk ? "py-2.5" : "py-3.5"}`}>
-          <div className="max-w-7xl mx-auto px-4 md:px-6 flex items-center justify-between gap-4">
+        {/* ============ 1. STICKY HEADER (Constant height — zero scroll jank) ============ */}
+        <header className="sticky top-0 z-40 bg-white dark:bg-[#111111] border-b border-[#E5E5E5] dark:border-[#262626] py-3">
+          <div className="max-w-7xl mx-auto px-4 md:px-6 flex items-center justify-between gap-3 md:gap-4">
             {/* Logo */}
             <Link href="/" className="flex-shrink-0">
               {themeMounted ? (
                 <img
                   src={currentTheme === 'dark' ? '/logo-dark.png' : '/logo-light.png'}
                   alt="REDSEE STORE"
-                  className={`transition-all duration-200 object-contain ${shrunk ? "h-7" : "h-8 md:h-9"}`}
+                  width={112}
+                  height={36}
+                  className="h-8 md:h-9 w-auto object-contain"
                 />
               ) : (
-                <div className="h-9 w-28" />
+                <div className="h-8 md:h-9 w-28" />
               )}
             </Link>
 
             {/* Search Bar */}
             <div
               onClick={() => router.push('/search')}
-              className="flex-grow max-w-xl bg-[#F5F5F5] dark:bg-[#1A1A1A] border border-[#E5E5E5] dark:border-[#262626] rounded px-4 py-2 flex items-center cursor-pointer hover:border-[#111111] dark:hover:border-white/30 transition-colors"
+              className="flex-1 min-w-0 max-w-xl bg-[#F5F5F5] dark:bg-[#1A1A1A] border border-[#E5E5E5] dark:border-[#262626] rounded px-3 md:px-4 py-2 flex items-center cursor-pointer hover:border-[#111111] dark:hover:border-white/30 transition-colors"
             >
-              <Search size={15} className="text-[#777777] mr-3 flex-shrink-0" />
+              <Search size={15} className="text-[#777777] mr-2.5 md:mr-3 flex-shrink-0" />
               <span className="text-xs md:text-sm text-[#777777] truncate select-none">Search products...</span>
             </div>
 
             {/* Right Actions */}
-            <div className="flex items-center gap-1.5 md:gap-3 flex-shrink-0">
+            <div className="flex items-center gap-1 md:gap-3 flex-shrink-0">
               {themeMounted && (
                 <button
                   onClick={() => setTheme(currentTheme === 'dark' ? 'light' : 'dark')}
@@ -461,7 +453,7 @@ export default function Home() {
 
               <Link
                 href={user ? "/profile" : "/auth"}
-                className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-[#111111] dark:text-white hover:text-[#E30613] transition-colors"
+                className="flex items-center gap-1.5 px-2 md:px-2.5 py-1.5 text-xs font-semibold text-[#111111] dark:text-white hover:text-[#E30613] transition-colors"
                 aria-label="Account"
               >
                 <User size={18} />
@@ -469,29 +461,29 @@ export default function Home() {
               </Link>
             </div>
           </div>
-
-          {/* ============ 2. MEN / WOMEN / ACCESSORIES NAV ============ */}
-          <div className={`transition-all duration-200 overflow-hidden ${shrunk ? "max-h-0 opacity-0 pointer-events-none" : "max-h-14 opacity-100 mt-3 border-t border-[#E5E5E5] dark:border-[#262626]"}`}>
-            <div className="flex justify-center items-center gap-2 px-4 pt-2.5">
-              {(["men", "women", "accessories"] as const).map((tab) => (
-                <button
-                  key={tab}
-                  onClick={() => {
-                    handleGenderTabChange(tab);
-                    setActiveCategory('all');
-                  }}
-                  className={`px-5 py-1.5 text-xs font-bold uppercase tracking-wider rounded transition-colors cursor-pointer ${
-                    activeGenderTab === tab
-                      ? 'bg-[#E30613] text-white'
-                      : 'text-[#111111] dark:text-gray-300 hover:bg-[#F5F5F5] dark:hover:bg-[#1A1A1A]'
-                  }`}
-                >
-                  {tab}
-                </button>
-              ))}
-            </div>
-          </div>
         </header>
+
+        {/* ============ 2. MEN / WOMEN / ACCESSORIES NAV ============ */}
+        <nav className="bg-white dark:bg-[#111111] border-b border-[#E5E5E5] dark:border-[#262626] py-2.5" aria-label="Gender sections">
+          <div className="flex justify-center items-center gap-2 px-4">
+            {(["men", "women", "accessories"] as const).map((tab) => (
+              <button
+                key={tab}
+                onClick={() => {
+                  handleGenderTabChange(tab);
+                  setActiveCategory('all');
+                }}
+                className={`px-5 py-1.5 text-xs font-bold uppercase tracking-wider rounded transition-colors cursor-pointer ${
+                  activeGenderTab === tab
+                    ? 'bg-[#E30613] text-white'
+                    : 'text-[#111111] dark:text-gray-300 hover:bg-[#F5F5F5] dark:hover:bg-[#1A1A1A]'
+                }`}
+              >
+                {tab}
+              </button>
+            ))}
+          </div>
+        </nav>
 
         {/* Filtered Category View */}
         {activeCategory !== "all" ? (
@@ -948,12 +940,12 @@ export default function Home() {
 
             {/* ============ 11. NEWSLETTER SUBSCRIPTION ============ */}
             <section className="max-w-7xl mx-auto px-4 md:px-6 pt-2 pb-6">
-              <div className="bg-[#F5F5F5] dark:bg-[#161616] border border-[#E5E5E5] dark:border-[#262626] rounded px-5 py-5 md:px-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-                <div className="flex items-center gap-3.5">
+              <div className="box-border w-full bg-[#F5F5F5] dark:bg-[#161616] border border-[#E5E5E5] dark:border-[#262626] rounded px-4 py-5 md:px-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5 min-w-0">
                   <div className="w-10 h-10 rounded border border-[#E5E5E5] dark:border-[#262626] bg-white dark:bg-[#111111] flex items-center justify-center flex-shrink-0">
                     <Mail size={18} className="text-[#111111] dark:text-white" />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <h3 className="font-oswald text-base md:text-lg font-bold uppercase text-[#111111] dark:text-white leading-tight">
                       Join Our Newsletter
                     </h3>
@@ -961,8 +953,8 @@ export default function Home() {
                   </div>
                 </div>
 
-                <div className="w-full md:w-auto md:min-w-[400px]">
-                  <form onSubmit={handleNewsletterSubmit} className="flex gap-2">
+                <div className="w-full md:w-auto md:min-w-[400px] min-w-0">
+                  <form onSubmit={handleNewsletterSubmit} className="flex flex-col sm:flex-row gap-2 w-full min-w-0">
                     <input
                       type="email"
                       value={newsletterEmail}
@@ -971,11 +963,11 @@ export default function Home() {
                         if (newsletterStatus !== "idle") setNewsletterStatus("idle");
                       }}
                       placeholder="Enter your email address"
-                      className="flex-1 bg-white dark:bg-[#111111] border border-[#E5E5E5] dark:border-[#262626] rounded px-3.5 py-2.5 text-xs text-[#111111] dark:text-white outline-none focus:border-[#E30613]"
+                      className="box-border w-full min-w-0 flex-1 bg-white dark:bg-[#111111] border border-[#E5E5E5] dark:border-[#262626] rounded px-3.5 py-2.5 text-xs text-[#111111] dark:text-white outline-none focus:border-[#E30613]"
                     />
                     <button
                       type="submit"
-                      className="bg-[#E30613] hover:bg-[#c20510] text-white px-5 py-2.5 rounded text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap"
+                      className="flex-shrink-0 w-full sm:w-auto bg-[#E30613] hover:bg-[#c20510] text-white px-5 py-2.5 rounded text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap"
                     >
                       Subscribe
                     </button>

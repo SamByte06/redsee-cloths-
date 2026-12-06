@@ -40,8 +40,8 @@ export default function BottomNav() {
   ];
 
   return (
-    <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white dark:bg-[#111111] border-t border-[#E5E5E5] dark:border-[#262626] text-[#111111] dark:text-white">
-      <nav className="flex justify-around items-center px-2 py-2.5">
+    <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white dark:bg-[#111111] border-t border-[#E5E5E5] dark:border-[#262626] text-[#111111] dark:text-white pb-[env(safe-area-inset-bottom)]">
+      <nav className="flex justify-around items-center px-1 py-2" aria-label="Mobile Navigation">
         {navItems.map((item) => {
           const isActive = !item.isAction && item.path && (pathname === item.path || (item.path !== '/' && pathname?.startsWith(item.path)));
           const Icon = item.icon;
@@ -66,12 +66,12 @@ export default function BottomNav() {
           );
 
           if (item.isAction) {
-            if (!mounted) return <div key={item.name} className="w-16 h-11" />;
+            if (!mounted) return <div key={item.name} className="flex-1 min-w-0 h-11" />;
             return (
               <button
                 key={item.name}
                 onClick={item.onClick}
-                className="flex flex-col items-center justify-center w-full h-11"
+                className="flex flex-col items-center justify-center flex-1 min-w-0 h-11 cursor-pointer"
               >
                 {content}
               </button>
@@ -79,7 +79,7 @@ export default function BottomNav() {
           }
 
           return (
-            <Link key={item.name} href={item.path || ''} className="flex flex-col items-center justify-center w-full h-11">
+            <Link key={item.name} href={item.path || ''} className="flex flex-col items-center justify-center flex-1 min-w-0 h-11">
               {content}
             </Link>
           );
