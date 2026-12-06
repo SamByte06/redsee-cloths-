@@ -1,12 +1,13 @@
 "use client";
 import { useState, useEffect } from "react";
-import { Lock, CreditCard, ChevronRight, CheckCircle2, Plus, MapPin } from "lucide-react";
+import { Lock, QrCode, Truck, ChevronRight, CheckCircle2, Plus, MapPin, Copy, Check, ExternalLink } from "lucide-react";
 import { useSelector, useDispatch } from "react-redux";
 import { RootState } from "@/store/store";
 import { clearCart } from "@/store/cartSlice";
 import api from "@/lib/axios";
 import { useRouter } from "next/navigation";
 import { optimizeImageUrl } from "@/lib/image";
+import QRCode from "qrcode";
 
 export default function Checkout() {
   const [step, setStep] = useState(1);
@@ -18,11 +19,15 @@ export default function Checkout() {
   const [shippingAddress, setShippingAddress] = useState({
     name: '', street: '', city: '', state: '', zipCode: '', country: 'India', phone: ''
   });
-  const [paymentMethod, setPaymentMethod] = useState('Razorpay');
+  const [paymentMethod, setPaymentMethod] = useState('UPI');
   const [transactionRef, setTransactionRef] = useState('');
   const [verifying, setVerifying] = useState(false);
   const [paymentProcessing, setPaymentProcessing] = useState(false);
   const [paymentError, setPaymentError] = useState('');
+  const [qrDataUrl, setQrDataUrl] = useState('');
+  const [copiedUpi, setCopiedUpi] = useState(false);
+
+  const STORE_UPI_ID = process.env.NEXT_PUBLIC_UPI_ID || 'sudhanshu@upi';
 
   const [savedAddresses, setSavedAddresses] = useState<any[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState<string>('');
@@ -97,6 +102,20 @@ export default function Checkout() {
   const shipping = subtotal >= 999 ? 0 : 99;
   const tax = subtotal * 0.08;
   const totalAmount = subtotal > 0 ? subtotal + shipping + tax : 0;
+
+  const upiUri = `upi://pay?pa=${encodeURIComponent(STORE_UPI_ID)}&pn=${encodeURIComponent('REDSEE STORE')}&am=${totalAmount.toFixed(2)}&cu=INR&tn=${encodeURIComponent('Redsee Store Order')}`;
+
+  useEffect(() => {
+    if (totalAmount > 0) {
+      QRCode.toDataURL(upiUri, {
+        width: 260,
+        margin: 2,
+        color: { dark: '#111111', light: '#FFFFFF' },
+      })
+        .then(setQrDataUrl)
+        .catch((err) => console.error('QR generation error:', err));
+    }
+  }, [upiUri, totalAmount]);
 
   useEffect(() => {
     if (!user) {
@@ -229,6 +248,7 @@ export default function Checkout() {
         })),
         shippingAddress,
         paymentMethod,
+        utrNumber: customRef || undefined,
         razorpayPaymentId: customRef || undefined
       };
 
@@ -281,7 +301,7 @@ export default function Checkout() {
           contact: user?.phone || '',
         },
         theme: {
-          color: '#ff0033',
+          color: '#E30613',
         },
         handler: async (response: any) => {
           // 4. Verify payment on backend
@@ -364,17 +384,17 @@ export default function Checkout() {
       {step < 4 && (
         <div className="flex items-center justify-center mb-12 max-w-3xl mx-auto">
           <div className={`flex items-center space-x-2 ${step >= 1 ? 'text-black dark:text-white' : 'text-zinc-400 dark:text-gray-600'}`}>
-            <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm ${step >= 1 ? 'bg-[#ff0033] text-white' : 'bg-zinc-200 dark:bg-gray-800 text-zinc-500'}`}>1</div>
+            <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm ${step >= 1 ? 'bg-[#E30613] text-white' : 'bg-zinc-200 dark:bg-gray-800 text-zinc-500'}`}>1</div>
             <span className="font-montserrat uppercase text-xs tracking-wider font-bold hidden md:block">Shipping</span>
           </div>
-          <div className={`flex-1 h-[1px] mx-4 ${step >= 2 ? 'bg-[#ff0033]' : 'bg-zinc-200 dark:bg-gray-800'}`}></div>
+          <div className={`flex-1 h-[1px] mx-4 ${step >= 2 ? 'bg-[#E30613]' : 'bg-zinc-200 dark:bg-gray-800'}`}></div>
           <div className={`flex items-center space-x-2 ${step >= 2 ? 'text-black dark:text-white' : 'text-zinc-400 dark:text-gray-600'}`}>
-            <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm ${step >= 2 ? 'bg-[#ff0033] text-white' : 'bg-zinc-200 dark:bg-gray-800 text-zinc-500'}`}>2</div>
+            <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm ${step >= 2 ? 'bg-[#E30613] text-white' : 'bg-zinc-200 dark:bg-gray-800 text-zinc-500'}`}>2</div>
             <span className="font-montserrat uppercase text-xs tracking-wider font-bold hidden md:block">Payment</span>
           </div>
-          <div className={`flex-1 h-[1px] mx-4 ${step >= 3 ? 'bg-[#ff0033]' : 'bg-zinc-200 dark:bg-gray-800'}`}></div>
+          <div className={`flex-1 h-[1px] mx-4 ${step >= 3 ? 'bg-[#E30613]' : 'bg-zinc-200 dark:bg-gray-800'}`}></div>
           <div className={`flex items-center space-x-2 ${step >= 3 ? 'text-black dark:text-white' : 'text-zinc-400 dark:text-gray-600'}`}>
-            <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm ${step >= 3 ? 'bg-[#ff0033] text-white' : 'bg-zinc-200 dark:bg-gray-800 text-zinc-500'}`}>3</div>
+            <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm ${step >= 3 ? 'bg-[#E30613] text-white' : 'bg-zinc-200 dark:bg-gray-800 text-zinc-500'}`}>3</div>
             <span className="font-montserrat uppercase text-xs tracking-wider font-bold hidden md:block">Verification</span>
           </div>
         </div>
@@ -383,7 +403,7 @@ export default function Checkout() {
       {step === 4 ? (
         <div className="flex justify-center w-full">
           <div className="max-w-xl w-full space-y-8 text-center py-12 px-6 bg-white dark:bg-[#0A0A0A] border border-zinc-200 dark:border-white/5 rounded-2xl shadow-sm dark:shadow-none transition-colors duration-300">
-            <CheckCircle2 size={64} className="text-[#ff0033] mx-auto mb-6 animate-bounce" />
+            <CheckCircle2 size={64} className="text-[#E30613] mx-auto mb-6 animate-bounce" />
             <h2 className="text-4xl font-bebas text-black dark:text-white tracking-wide">Order Placed Successfully!</h2>
             <p className="text-zinc-650 dark:text-gray-300 font-poppins text-lg">Your order has been confirmed and is being processed.</p>
             {paymentMethod === 'UPI' && (
@@ -393,7 +413,7 @@ export default function Checkout() {
             )}
             <p className="text-zinc-500 dark:text-gray-500 font-poppins text-sm">We've sent a confirmation email to you.</p>
             
-            <button onClick={() => router.push('/')} className="bg-[#ff0033] text-white px-10 py-4 font-montserrat uppercase tracking-wider font-bold text-sm hover:bg-black hover:text-white dark:hover:text-black transition-colors inline-block cursor-pointer">
+            <button onClick={() => router.push('/')} className="bg-[#E30613] text-white px-10 py-4 font-montserrat uppercase tracking-wider font-bold text-sm hover:bg-black hover:text-white dark:hover:text-black transition-colors inline-block cursor-pointer">
               Continue Shopping
             </button>
           </div>
@@ -434,12 +454,12 @@ export default function Checkout() {
                             }}
                             className={`p-4 border rounded-xl cursor-pointer transition-all duration-300 relative text-left bg-zinc-50 dark:bg-white/[0.02] ${
                               isSelected 
-                                ? 'border-[#ff0033] shadow-[0_0_15px_rgba(255,0,51,0.15)] ring-1 ring-[#ff0033]' 
+                                ? 'border-[#E30613] shadow-[0_0_15px_rgba(255,0,51,0.15)] ring-1 ring-[#E30613]' 
                                 : 'border-zinc-200 dark:border-white/10 hover:border-zinc-400 dark:hover:border-white/30'
                             }`}
                           >
                             {addr.isDefault && (
-                              <span className="absolute top-3 right-3 bg-[#ff0033]/10 text-[#ff0033] text-[8px] font-montserrat font-bold px-2 py-0.5 rounded tracking-widest">
+                              <span className="absolute top-3 right-3 bg-[#E30613]/10 text-[#E30613] text-[8px] font-montserrat font-bold px-2 py-0.5 rounded tracking-widest">
                                 DEFAULT
                               </span>
                             )}
@@ -468,11 +488,11 @@ export default function Checkout() {
                         }}
                         className={`p-4 border rounded-xl cursor-pointer transition-all duration-300 flex flex-col items-center justify-center min-h-[140px] text-center bg-zinc-50 dark:bg-white/[0.02] ${
                           useNewAddress 
-                            ? 'border-[#ff0033] shadow-[0_0_15px_rgba(255,0,51,0.15)] ring-1 ring-[#ff0033]' 
+                            ? 'border-[#E30613] shadow-[0_0_15px_rgba(255,0,51,0.15)] ring-1 ring-[#E30613]' 
                             : 'border-zinc-200 dark:border-white/10 hover:border-zinc-400 dark:hover:border-white/30'
                         }`}
                       >
-                        <Plus size={24} className={useNewAddress ? 'text-[#ff0033] mb-2' : 'text-zinc-400 dark:text-gray-500 mb-2'} />
+                        <Plus size={24} className={useNewAddress ? 'text-[#E30613] mb-2' : 'text-zinc-400 dark:text-gray-500 mb-2'} />
                         <span className="font-montserrat text-xs font-bold uppercase tracking-wider text-black dark:text-white">Use a New Address</span>
                       </div>
                     </div>
@@ -488,7 +508,7 @@ export default function Checkout() {
                         type="button" 
                         onClick={handleAutofillAddressFromLocation}
                         disabled={detectingLocation}
-                        className="text-[#ff0033] hover:underline text-xs font-montserrat font-bold uppercase tracking-wider flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                        className="text-[#E30613] hover:underline text-xs font-montserrat font-bold uppercase tracking-wider flex items-center gap-1 cursor-pointer disabled:opacity-50"
                       >
                         <MapPin size={13} className={detectingLocation ? "animate-bounce" : ""} />
                         <span>{detectingLocation ? "Detecting..." : "Auto-detect Address"}</span>
@@ -497,27 +517,27 @@ export default function Checkout() {
                     <div className="grid grid-cols-2 gap-4">
                       <div className="col-span-2">
                         <label className="block text-xs font-montserrat text-zinc-500 dark:text-gray-400 uppercase tracking-wider mb-2">Full Name</label>
-                        <input required type="text" value={shippingAddress.name} onChange={(e) => setShippingAddress({...shippingAddress, name: e.target.value})} className="w-full bg-zinc-100 dark:bg-black border border-zinc-200 dark:border-white/20 p-3 text-black dark:text-white focus:border-[#ff0033] focus:outline-none transition-colors" placeholder="e.g. Sudhanshu Patel" />
+                        <input required type="text" value={shippingAddress.name} onChange={(e) => setShippingAddress({...shippingAddress, name: e.target.value})} className="w-full bg-zinc-100 dark:bg-black border border-zinc-200 dark:border-white/20 p-3 text-black dark:text-white focus:border-[#E30613] focus:outline-none transition-colors" placeholder="e.g. Sudhanshu Patel" />
                       </div>
                       <div className="col-span-2">
                         <label className="block text-xs font-montserrat text-zinc-500 dark:text-gray-400 uppercase tracking-wider mb-2">Address Line 1</label>
-                        <input required type="text" value={shippingAddress.street} onChange={(e) => setShippingAddress({...shippingAddress, street: e.target.value})} className="w-full bg-zinc-100 dark:bg-black border border-zinc-200 dark:border-white/20 p-3 text-black dark:text-white focus:border-[#ff0033] focus:outline-none transition-colors" />
+                        <input required type="text" value={shippingAddress.street} onChange={(e) => setShippingAddress({...shippingAddress, street: e.target.value})} className="w-full bg-zinc-100 dark:bg-black border border-zinc-200 dark:border-white/20 p-3 text-black dark:text-white focus:border-[#E30613] focus:outline-none transition-colors" />
                       </div>
                       <div className="col-span-2 md:col-span-1">
                         <label className="block text-xs font-montserrat text-zinc-500 dark:text-gray-400 uppercase tracking-wider mb-2">City</label>
-                        <input required type="text" value={shippingAddress.city} onChange={(e) => setShippingAddress({...shippingAddress, city: e.target.value})} className="w-full bg-zinc-100 dark:bg-black border border-zinc-200 dark:border-white/20 p-3 text-black dark:text-white focus:border-[#ff0033] focus:outline-none transition-colors" />
+                        <input required type="text" value={shippingAddress.city} onChange={(e) => setShippingAddress({...shippingAddress, city: e.target.value})} className="w-full bg-zinc-100 dark:bg-black border border-zinc-200 dark:border-white/20 p-3 text-black dark:text-white focus:border-[#E30613] focus:outline-none transition-colors" />
                       </div>
                       <div className="col-span-2 md:col-span-1">
                         <label className="block text-xs font-montserrat text-zinc-500 dark:text-gray-400 uppercase tracking-wider mb-2">State</label>
-                        <input required type="text" value={shippingAddress.state} onChange={(e) => setShippingAddress({...shippingAddress, state: e.target.value})} className="w-full bg-zinc-100 dark:bg-black border border-zinc-200 dark:border-white/20 p-3 text-black dark:text-white focus:border-[#ff0033] focus:outline-none transition-colors" />
+                        <input required type="text" value={shippingAddress.state} onChange={(e) => setShippingAddress({...shippingAddress, state: e.target.value})} className="w-full bg-zinc-100 dark:bg-black border border-zinc-200 dark:border-white/20 p-3 text-black dark:text-white focus:border-[#E30613] focus:outline-none transition-colors" />
                       </div>
                       <div className="col-span-2 md:col-span-1">
                         <label className="block text-xs font-montserrat text-zinc-500 dark:text-gray-400 uppercase tracking-wider mb-2">Postal Code</label>
-                        <input required type="text" value={shippingAddress.zipCode} onChange={(e) => setShippingAddress({...shippingAddress, zipCode: e.target.value})} className="w-full bg-zinc-100 dark:bg-black border border-zinc-200 dark:border-white/20 p-3 text-black dark:text-white focus:border-[#ff0033] focus:outline-none transition-colors" />
+                        <input required type="text" value={shippingAddress.zipCode} onChange={(e) => setShippingAddress({...shippingAddress, zipCode: e.target.value})} className="w-full bg-zinc-100 dark:bg-black border border-zinc-200 dark:border-white/20 p-3 text-black dark:text-white focus:border-[#E30613] focus:outline-none transition-colors" />
                       </div>
                       <div className="col-span-2 md:col-span-1">
                         <label className="block text-xs font-montserrat text-zinc-500 dark:text-gray-400 uppercase tracking-wider mb-2">Phone</label>
-                        <input required type="text" value={shippingAddress.phone} onChange={(e) => setShippingAddress({...shippingAddress, phone: e.target.value})} className="w-full bg-zinc-100 dark:bg-black border border-zinc-200 dark:border-white/20 p-3 text-black dark:text-white focus:border-[#ff0033] focus:outline-none transition-colors" />
+                        <input required type="text" value={shippingAddress.phone} onChange={(e) => setShippingAddress({...shippingAddress, phone: e.target.value})} className="w-full bg-zinc-100 dark:bg-black border border-zinc-200 dark:border-white/20 p-3 text-black dark:text-white focus:border-[#E30613] focus:outline-none transition-colors" />
                       </div>
                     </div>
 
@@ -527,7 +547,7 @@ export default function Checkout() {
                           type="checkbox" 
                           checked={saveNewAddress} 
                           onChange={(e) => setSaveNewAddress(e.target.checked)} 
-                          className="accent-[#ff0033] h-4 w-4"
+                          className="accent-[#E30613] h-4 w-4"
                         />
                         <span className="text-sm font-poppins text-zinc-700 dark:text-gray-300">Save this address for future use</span>
                       </label>
@@ -538,7 +558,7 @@ export default function Checkout() {
                             type="checkbox" 
                             checked={setAsDefault} 
                             onChange={(e) => setSetAsDefault(e.target.checked)} 
-                            className="accent-[#ff0033] h-4 w-4"
+                            className="accent-[#E30613] h-4 w-4"
                           />
                           <span className="text-sm font-poppins text-zinc-700 dark:text-gray-300">Set it as a default address</span>
                         </label>
@@ -547,7 +567,7 @@ export default function Checkout() {
                   </div>
                 )}
 
-                <button type="submit" className="w-full mt-8 bg-black dark:bg-white text-white dark:text-black py-4 font-montserrat uppercase tracking-wider font-bold text-sm hover:bg-[#ff0033] dark:hover:bg-[#ff0033] hover:text-white dark:hover:text-white transition-colors cursor-pointer">
+                <button type="submit" className="w-full mt-8 bg-black dark:bg-white text-white dark:text-black py-4 font-montserrat uppercase tracking-wider font-bold text-sm hover:bg-[#E30613] dark:hover:bg-[#E30613] hover:text-white dark:hover:text-white transition-colors cursor-pointer">
                   Continue to Payment
                 </button>
               </form>
@@ -555,52 +575,48 @@ export default function Checkout() {
 
             {step === 2 && (
               <form onSubmit={handlePaymentSubmit} className="space-y-6">
-                <h2 className="text-2xl font-bebas text-black dark:text-white tracking-wide border-b border-zinc-200 dark:border-white/10 pb-4 mb-6">Payment Method</h2>
+                <h2 className="font-oswald text-2xl font-bold uppercase text-[#111111] dark:text-white tracking-wide border-b border-[#E5E5E5] dark:border-[#262626] pb-4 mb-6">
+                  Payment Method
+                </h2>
                 
-                <div className="space-y-4">
-                  <label className={`flex items-center justify-between p-4 border cursor-pointer hover:border-[#ff0033] dark:hover:border-[#ff0033] transition-colors rounded-lg bg-zinc-50 dark:bg-transparent ${paymentMethod === 'Razorpay' ? 'border-[#ff0033] ring-1 ring-[#ff0033]' : 'border-zinc-200 dark:border-white/20'}`}>
+                <div className="space-y-3">
+                  <label className={`flex items-center justify-between p-4 border cursor-pointer transition-colors rounded ${paymentMethod === 'UPI' ? 'border-[#E30613] bg-[#F5F5F5] dark:bg-[#1A1A1A]' : 'border-[#E5E5E5] dark:border-[#262626] hover:border-[#111111]'}`}>
                     <div className="flex items-center space-x-3">
-                      <input type="radio" name="payment" value="Razorpay" checked={paymentMethod === 'Razorpay'} onChange={(e) => setPaymentMethod(e.target.value)} className="text-[#ff0033] focus:ring-[#ff0033]" />
+                      <input type="radio" name="payment" value="UPI" checked={paymentMethod === 'UPI'} onChange={(e) => setPaymentMethod(e.target.value)} className="accent-[#E30613]" />
                       <div>
-                        <span className="font-poppins text-zinc-800 dark:text-white">Pay Online</span>
-                        <p className="text-xs font-poppins text-zinc-500 dark:text-gray-500 mt-0.5">Cards, UPI, Wallets, Net Banking via Razorpay</p>
+                        <span className="font-semibold text-sm text-[#111111] dark:text-white">Pay Online via UPI QR</span>
+                        <p className="text-xs text-[#777777] mt-0.5">Instant dynamic QR for GPay, PhonePe, Paytm (₹{totalAmount.toFixed(2)})</p>
                       </div>
                     </div>
-                    <CreditCard className="text-zinc-400 dark:text-gray-400" />
+                    <QrCode size={20} className="text-[#E30613]" />
                   </label>
 
-                  <label className={`flex items-center justify-between p-4 border cursor-pointer hover:border-[#ff0033] dark:hover:border-[#ff0033] transition-colors rounded-lg bg-zinc-50 dark:bg-transparent ${paymentMethod === 'UPI' ? 'border-[#ff0033] ring-1 ring-[#ff0033]' : 'border-zinc-200 dark:border-white/20'}`}>
+                  <label className={`flex items-center justify-between p-4 border cursor-pointer transition-colors rounded ${paymentMethod === 'COD' ? 'border-[#E30613] bg-[#F5F5F5] dark:bg-[#1A1A1A]' : 'border-[#E5E5E5] dark:border-[#262626] hover:border-[#111111]'}`}>
                     <div className="flex items-center space-x-3">
-                      <input type="radio" name="payment" value="UPI" checked={paymentMethod === 'UPI'} onChange={(e) => setPaymentMethod(e.target.value)} className="text-[#ff0033] focus:ring-[#ff0033]" />
+                      <input type="radio" name="payment" value="COD" checked={paymentMethod === 'COD'} onChange={(e) => setPaymentMethod(e.target.value)} className="accent-[#E30613]" />
                       <div>
-                        <span className="font-poppins text-zinc-800 dark:text-white">UPI / QR Transfer</span>
-                        <p className="text-xs font-poppins text-zinc-500 dark:text-gray-500 mt-0.5">Manual verification by admin</p>
+                        <span className="font-semibold text-sm text-[#111111] dark:text-white">Cash on Delivery (COD)</span>
+                        <p className="text-xs text-[#777777] mt-0.5">Pay cash at your doorstep on delivery</p>
                       </div>
                     </div>
-                  </label>
-
-                  <label className={`flex items-center justify-between p-4 border cursor-pointer hover:border-[#ff0033] dark:hover:border-[#ff0033] transition-colors rounded-lg bg-zinc-50 dark:bg-transparent ${paymentMethod === 'COD' ? 'border-[#ff0033] ring-1 ring-[#ff0033]' : 'border-zinc-200 dark:border-white/20'}`}>
-                    <div className="flex items-center space-x-3">
-                      <input type="radio" name="payment" value="COD" checked={paymentMethod === 'COD'} onChange={(e) => setPaymentMethod(e.target.value)} className="text-[#ff0033] focus:ring-[#ff0033]" />
-                      <span className="font-poppins text-zinc-800 dark:text-gray-300">Cash on Delivery</span>
-                    </div>
+                    <Truck size={20} className="text-[#777777]" />
                   </label>
                 </div>
 
                 {paymentError && (
-                  <div className="bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 p-3 rounded-lg font-poppins text-sm">
+                  <div className="bg-red-500/10 border border-red-500/20 text-[#E30613] p-3 rounded text-xs">
                     {paymentError}
                   </div>
                 )}
 
                 <div className="flex space-x-4 mt-8">
-                  <button type="button" onClick={() => setStep(1)} className="w-1/3 border border-zinc-300 dark:border-white/20 text-zinc-700 dark:text-white py-4 font-montserrat uppercase tracking-wider font-bold text-sm hover:bg-zinc-100 dark:hover:bg-white/5 transition-colors">
+                  <button type="button" onClick={() => setStep(1)} className="w-1/3 border border-[#E5E5E5] dark:border-[#262626] text-[#111111] dark:text-white py-3.5 rounded uppercase tracking-wider font-bold text-xs hover:border-[#111111] transition-colors cursor-pointer">
                     Back
                   </button>
-                  <button type="submit" disabled={paymentProcessing} className="w-2/3 bg-black dark:bg-white text-white dark:text-black py-4 font-montserrat uppercase tracking-wider font-bold text-sm hover:bg-[#ff0033] dark:hover:bg-[#ff0033] hover:text-white dark:hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2">
+                  <button type="submit" disabled={paymentProcessing} className="w-2/3 bg-[#E30613] hover:bg-[#c20510] text-white py-3.5 rounded uppercase tracking-wider font-bold text-xs transition-colors disabled:opacity-50 flex items-center justify-center space-x-2 cursor-pointer">
                     {paymentProcessing ? (
-                      <><span className="w-4 h-4 border-2 border-white dark:border-black border-t-transparent rounded-full animate-spin"></span><span>Processing...</span></>
-                    ) : paymentMethod === 'Razorpay' ? 'Pay Now' : paymentMethod === 'UPI' ? 'Proceed to QR Code' : 'Place Order'}
+                      <><span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span><span>Processing...</span></>
+                    ) : paymentMethod === 'UPI' ? 'Generate Payment QR' : 'Place COD Order'}
                   </button>
                 </div>
               </form>
@@ -608,71 +624,55 @@ export default function Checkout() {
 
             {step === 3 && (
               <form onSubmit={handleVerifyUPIPayment} className="space-y-6">
-                <h2 className="text-2xl font-bebas text-black dark:text-white tracking-wide border-b border-zinc-200 dark:border-white/10 pb-4 mb-6">UPI Payment Verification</h2>
+                <h2 className="font-oswald text-2xl font-bold uppercase text-[#111111] dark:text-white tracking-wide border-b border-[#E5E5E5] dark:border-[#262626] pb-4 mb-6">
+                  Scan &amp; Pay via UPI
+                </h2>
                 
-                <div className="bg-zinc-50 dark:bg-white/[0.02] border border-zinc-200 dark:border-white/5 rounded-2xl p-6 text-center space-y-6">
+                <div className="bg-[#F5F5F5] dark:bg-[#161616] border border-[#E5E5E5] dark:border-[#262626] rounded p-6 text-center space-y-5">
                   <div className="space-y-1">
-                    <p className="text-xs font-montserrat text-zinc-400 dark:text-gray-500 uppercase tracking-widest">Amount to Pay</p>
-                    <p className="text-3xl font-poppins font-bold text-black dark:text-white">₹{totalAmount.toFixed(2)}</p>
+                    <p className="text-[11px] font-bold text-[#777777] uppercase tracking-wider">Exact Amount To Pay</p>
+                    <p className="text-3xl font-bold text-[#E30613]">₹{totalAmount.toFixed(2)}</p>
                   </div>
 
-                  {/* Styled Mock QR Code */}
-                  <div className="relative w-56 h-56 mx-auto bg-white p-3 rounded-2xl shadow-lg border border-zinc-200">
-                    <svg className="w-full h-full" viewBox="0 0 100 100">
-                      <rect x="5" y="5" width="25" height="25" fill="#000" />
-                      <rect x="8" y="8" width="19" height="19" fill="#fff" />
-                      <rect x="11" y="11" width="13" height="13" fill="#000" />
-                      
-                      <rect x="70" y="5" width="25" height="25" fill="#000" />
-                      <rect x="73" y="8" width="19" height="19" fill="#fff" />
-                      <rect x="76" y="11" width="13" height="13" fill="#000" />
-                      
-                      <rect x="5" y="70" width="25" height="25" fill="#000" />
-                      <rect x="8" y="73" width="19" height="19" fill="#fff" />
-                      <rect x="11" y="76" width="13" height="13" fill="#000" />
-                      
-                      <rect x="42" y="42" width="16" height="16" rx="4" fill="#ff0033" />
-                      <path d="M47 50 L53 50 M50 47 L50 53" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
-                      
-                      <rect x="35" y="10" width="6" height="6" fill="#000" />
-                      <rect x="45" y="15" width="6" height="6" fill="#000" />
-                      <rect x="55" y="5" width="6" height="6" fill="#000" />
-                      <rect x="35" y="25" width="6" height="6" fill="#000" />
-                      <rect x="50" y="20" width="6" height="6" fill="#000" />
-                      <rect x="60" y="25" width="6" height="6" fill="#000" />
-                      
-                      <rect x="10" y="35" width="6" height="6" fill="#000" />
-                      <rect x="20" y="45" width="6" height="6" fill="#000" />
-                      <rect x="15" y="55" width="6" height="6" fill="#000" />
-                      <rect x="25" y="35" width="6" height="6" fill="#000" />
-                      <rect x="30" y="50" width="6" height="6" fill="#000" />
-                      
-                      <rect x="75" y="35" width="6" height="6" fill="#000" />
-                      <rect x="85" y="45" width="6" height="6" fill="#000" />
-                      <rect x="80" y="55" width="6" height="6" fill="#000" />
-                      <rect x="70" y="50" width="6" height="6" fill="#000" />
-                      
-                      <rect x="35" y="75" width="6" height="6" fill="#000" />
-                      <rect x="45" y="70" width="6" height="6" fill="#000" />
-                      <rect x="55" y="85" width="6" height="6" fill="#000" />
-                      <rect x="35" y="85" width="6" height="6" fill="#000" />
-                      <rect x="50" y="80" width="6" height="6" fill="#000" />
-                      <rect x="60" y="75" width="6" height="6" fill="#000" />
-                      
-                      <rect x="75" y="75" width="6" height="6" fill="#000" />
-                      <rect x="85" y="70" width="6" height="6" fill="#000" />
-                      <rect x="80" y="85" width="6" height="6" fill="#000" />
-                    </svg>
+                  {/* Dynamic Scannable UPI QR Code */}
+                  <div className="w-56 h-56 mx-auto bg-white p-2.5 rounded border border-[#E5E5E5] flex items-center justify-center">
+                    {qrDataUrl ? (
+                      <img src={qrDataUrl} alt="Dynamic UPI Payment QR" className="w-full h-full object-contain" />
+                    ) : (
+                      <span className="text-xs text-[#777777]">Generating QR...</span>
+                    )}
                   </div>
 
-                  <div className="space-y-2 max-w-sm mx-auto font-poppins text-sm text-zinc-650 dark:text-gray-400">
-                    <p>Payee: <span className="font-bold text-black dark:text-white">REDSEE CLOTHING</span></p>
-                    <p>UPI ID: <span className="font-mono font-bold text-[#ff0033]">redsee@upi</span></p>
-                    <p className="text-xs text-zinc-400 dark:text-gray-500 mt-2">Scan the QR code with any UPI app (PhonePe, Google Pay, Paytm, Bhim) and complete the transfer.</p>
+                  <div className="space-y-2 max-w-sm mx-auto text-xs text-[#777777]">
+                    <p>Payee: <strong className="text-[#111111] dark:text-white">REDSEE STORE</strong></p>
+                    <div className="flex items-center justify-center gap-2">
+                      <span>UPI ID: <strong className="font-mono text-[#111111] dark:text-white">{STORE_UPI_ID}</strong></span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard.writeText(STORE_UPI_ID);
+                          setCopiedUpi(true);
+                          setTimeout(() => setCopiedUpi(false), 1800);
+                        }}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 border border-[#E5E5E5] dark:border-[#262626] rounded bg-white dark:bg-[#111111] text-[10px] font-semibold text-[#111111] dark:text-white cursor-pointer"
+                      >
+                        {copiedUpi ? <Check size={11} className="text-green-600" /> : <Copy size={11} />}
+                        <span>{copiedUpi ? 'Copied' : 'Copy'}</span>
+                      </button>
+                    </div>
+                    <a
+                      href={upiUri}
+                      className="inline-flex items-center justify-center gap-1.5 mt-2 px-4 py-2 bg-[#111111] dark:bg-white text-white dark:text-[#111111] rounded text-[11px] font-bold uppercase tracking-wider hover:bg-[#E30613] hover:text-white transition-colors"
+                    >
+                      <span>Open UPI App (GPay / PhonePe)</span>
+                      <ExternalLink size={12} />
+                    </a>
                   </div>
 
-                  <div className="border-t border-zinc-200 dark:border-white/5 pt-6 text-left max-w-sm mx-auto">
-                    <label className="block text-xs font-montserrat text-zinc-500 dark:text-gray-400 uppercase tracking-wider mb-2">12-digit UTR / UPI Transaction Reference</label>
+                  <div className="border-t border-[#E5E5E5] dark:border-[#262626] pt-5 text-left max-w-sm mx-auto">
+                    <label className="block text-[11px] font-bold text-[#111111] dark:text-white uppercase tracking-wider mb-2">
+                      12-Digit UTR / UPI Transaction ID
+                    </label>
                     <input 
                       required 
                       type="text" 
@@ -680,24 +680,26 @@ export default function Checkout() {
                       placeholder="e.g. 518392019482" 
                       value={transactionRef} 
                       onChange={(e) => setTransactionRef(e.target.value.replace(/\D/g, ''))} 
-                      className="w-full bg-zinc-100 dark:bg-black border border-zinc-200 dark:border-white/20 p-3 text-black dark:text-white focus:border-[#ff0033] focus:outline-none transition-colors font-mono tracking-widest text-center" 
+                      className="w-full bg-white dark:bg-[#111111] border border-[#E5E5E5] dark:border-[#262626] rounded p-3 text-[#111111] dark:text-white focus:border-[#E30613] focus:outline-none font-mono tracking-widest text-center text-sm" 
                     />
-                    <p className="text-[10px] text-zinc-400 dark:text-gray-500 mt-1">Please enter the correct 12-digit numerical reference code to speed up verification.</p>
+                    <p className="text-[11px] text-[#777777] mt-1.5">
+                      Payment karne ke baad apna 12-digit UTR number enter karein — admin turant verify karke order confirm karega.
+                    </p>
                   </div>
                 </div>
 
                 <div className="flex space-x-4 mt-8">
-                  <button type="button" onClick={() => setStep(2)} className="w-1/3 border border-zinc-300 dark:border-white/20 text-zinc-700 dark:text-white py-4 font-montserrat uppercase tracking-wider font-bold text-sm hover:bg-zinc-100 dark:hover:bg-white/5 transition-colors" disabled={verifying}>
+                  <button type="button" onClick={() => setStep(2)} className="w-1/3 border border-[#E5E5E5] dark:border-[#262626] text-[#111111] dark:text-white py-3.5 rounded uppercase tracking-wider font-bold text-xs hover:border-[#111111] transition-colors cursor-pointer" disabled={verifying}>
                     Back
                   </button>
-                  <button type="submit" className="w-2/3 bg-black dark:bg-white text-white dark:text-black py-4 font-montserrat uppercase tracking-wider font-bold text-sm hover:bg-[#ff0033] dark:hover:bg-[#ff0033] hover:text-white dark:hover:text-white transition-colors flex items-center justify-center space-x-2" disabled={verifying}>
+                  <button type="submit" className="w-2/3 bg-[#E30613] hover:bg-[#c20510] text-white py-3.5 rounded uppercase tracking-wider font-bold text-xs transition-colors flex items-center justify-center space-x-2 cursor-pointer" disabled={verifying}>
                     {verifying ? (
                       <>
-                        <span className="w-4 h-4 border-2 border-white dark:border-black border-t-transparent rounded-full animate-spin"></span>
-                        <span>Verifying reference...</span>
+                        <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                        <span>Submitting Order...</span>
                       </>
                     ) : (
-                      <span>Confirm & Verify Payment</span>
+                      <span>Submit Payment &amp; Place Order</span>
                     )}
                   </button>
                 </div>

@@ -4,7 +4,7 @@ const { validateAndCalculate, calculateTotals, decrementStock, generateUniqueOrd
 
 const createOrder = async (req, res) => {
   try {
-    const { products, shippingAddress, paymentMethod, razorpayPaymentId } = req.body;
+    const { products, shippingAddress, paymentMethod, razorpayPaymentId, utrNumber } = req.body;
 
     // Block Razorpay orders from this endpoint — they must go through /api/payment/verify
     if (paymentMethod === 'Razorpay') {
@@ -54,15 +54,29 @@ const createOrder = async (req, res) => {
       shippingAddress,
       paymentMethod,
       totalAmount,
-      paymentStatus: paymentMethod === 'COD' ? 'Pending' : 'Pending',
+      paymentStatus: 'Pending',
       orderStatus: 'Pending',
-      razorpayPaymentId: paymentMethod === 'UPI' ? razorpayPaymentId : undefined,
+      utrNumber: paymentMethod === 'UPI' ? (utrNumber || razorpayPaymentId) : undefined,
+      razorpayPaymentId: paymentMethod === 'UPI' ? (razorpayPaymentId || utrNumber) : undefined,
     });
 
     const createdOrder = await order.save();
 
     // Decrement stock and increment salesCount
     await decrementStock(validatedItems);
+
+    // Notify Admin Panel in real-time
+    const io = req.app.get('socketio');
+    if (io) {
+      io.emit('new_order', {
+        _id: createdOrder._id,
+        totalAmount: createdOrder.totalAmount,
+        paymentMethod: createdOrder.paymentMethod,
+        utrNumber: createdOrder.utrNumber,
+        customerName: shippingAddress?.name || 'Customer',
+        createdAt: createdOrder.createdAt,
+      });
+    }
 
     res.status(201).json(createdOrder);
   } catch (error) {
@@ -111,7 +125,7 @@ const getAllOrders = async (req, res) => {
 
 const updateOrderStatus = async (req, res) => {
   try {
-    const { status, paymentStatus, courier, trackingId } = req.body;
+    const { status, paymentStatus, courier, trackingId, meeshoOrderId, resellerNotes } = req.body;
     const order = await Order.findById(req.params.id);
 
     if (order) {
@@ -119,6 +133,8 @@ const updateOrderStatus = async (req, res) => {
       if (paymentStatus !== undefined) order.paymentStatus = paymentStatus;
       if (courier !== undefined) order.courier = courier;
       if (trackingId !== undefined) order.trackingId = trackingId;
+      if (meeshoOrderId !== undefined) order.meeshoOrderId = meeshoOrderId;
+      if (resellerNotes !== undefined) order.resellerNotes = resellerNotes;
       
       if (status === 'Delivered') {
         order.isDelivered = true;

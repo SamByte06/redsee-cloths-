@@ -49,7 +49,7 @@ export default function Cart() {
             <h2 className="text-2xl font-bebas tracking-wider text-zinc-900 dark:text-white mb-2">Cart is empty</h2>
             <p className="text-sm font-poppins text-zinc-500 dark:text-gray-500 mb-8 max-w-sm mx-auto">Looks like you haven't added anything to your cart yet.</p>
             <Link href="/shop">
-              <button className="bg-[#ff0033] text-white px-8 py-3.5 rounded-full font-montserrat uppercase tracking-wider font-bold text-xs hover:bg-[#cc0029] transition-colors shadow-[0_0_20px_rgba(255,0,51,0.3)]">
+              <button className="bg-[#E30613] text-white px-8 py-3.5 rounded-full font-montserrat uppercase tracking-wider font-bold text-xs hover:bg-[#c20510] transition-colors ">
                 Start Shopping
               </button>
             </Link>
@@ -62,15 +62,15 @@ export default function Cart() {
               {/* Free Shipping Progress */}
               {shipping > 0 && (
                 <div className="bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/10 rounded-xl p-4 mb-2 flex items-start space-x-3 transition-colors duration-300">
-                  <div className="bg-[#ff0033]/10 dark:bg-[#ff0033]/20 p-2 rounded-full">
-                    <Truck size={16} className="text-[#ff0033]" />
+                  <div className="bg-[#E30613]/10 dark:bg-[#E30613]/20 p-2 rounded-full">
+                    <Truck size={16} className="text-[#E30613]" />
                   </div>
                   <div className="flex-1">
                     <p className="text-xs font-poppins text-zinc-700 dark:text-foreground/80 mb-2">
-                      Add <span className="font-bold text-[#ff0033]">₹{(999 - subtotal).toFixed(2)}</span> more to get <span className="font-bold text-black dark:text-white">Free Shipping!</span>
+                      Add <span className="font-bold text-[#E30613]">₹{(999 - subtotal).toFixed(2)}</span> more to get <span className="font-bold text-black dark:text-white">Free Shipping!</span>
                     </p>
                     <div className="h-1.5 w-full bg-zinc-200 dark:bg-white/10 rounded-full overflow-hidden">
-                      <div className="h-full bg-[#ff0033] rounded-full" style={{ width: `${Math.min((subtotal / 999) * 100, 100)}%` }}></div>
+                      <div className="h-full bg-[#E30613] rounded-full" style={{ width: `${Math.min((subtotal / 999) * 100, 100)}%` }}></div>
                     </div>
                   </div>
                 </div>
@@ -100,7 +100,7 @@ export default function Cart() {
 
                     <button 
                       onClick={() => removeItem(item.product, item.size, item.color)} 
-                      className="absolute top-4 right-4 text-foreground/30 hover:text-[#ff0033] p-1 transition-colors"
+                      className="absolute top-4 right-4 text-foreground/30 hover:text-[#E30613] p-1 transition-colors"
                     >
                       <Trash2 size={18} />
                     </button>
@@ -121,7 +121,7 @@ export default function Cart() {
                   </div>
                   <div className="flex justify-between text-sm font-poppins text-zinc-500 dark:text-gray-400">
                     <span>Estimated Shipping</span>
-                    <span className={shipping === 0 ? "text-[#ff0033] font-bold" : "text-black dark:text-white"}>
+                    <span className={shipping === 0 ? "text-[#E30613] font-bold" : "text-black dark:text-white"}>
                       {shipping === 0 ? 'FREE' : `₹${shipping.toFixed(2)}`}
                     </span>
                   </div>
@@ -133,7 +133,7 @@ export default function Cart() {
 
                 <div className="mt-6">
                   <Link href="/checkout">
-                    <button className="w-full bg-[#ff0033] text-white py-4 rounded-xl font-montserrat uppercase tracking-wider font-bold text-sm flex items-center justify-center space-x-2 hover:bg-[#cc0029] active:scale-[0.98] transition-all group shadow-[0_0_20px_rgba(255,0,51,0.15)] cursor-pointer">
+                    <button className="w-full bg-[#E30613] text-white py-4 rounded-xl font-montserrat uppercase tracking-wider font-bold text-sm flex items-center justify-center space-x-2 hover:bg-[#c20510] active:scale-[0.98] transition-all group  cursor-pointer">
                       <span>Checkout Now</span>
                       <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />
                     </button>

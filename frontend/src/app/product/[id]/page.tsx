@@ -144,7 +144,7 @@ export default function ProductDetail({ params }: { params: Promise<{ id: string
   if (loading) {
     return (
       <div className="bg-background min-h-screen flex justify-center items-center">
-        <div className="w-8 h-8 border-2 border-[#ff0033] border-t-transparent rounded-full animate-spin"></div>
+        <div className="w-8 h-8 border-2 border-[#E30613] border-t-transparent rounded-full animate-spin"></div>
       </div>
     );
   }
@@ -153,7 +153,7 @@ export default function ProductDetail({ params }: { params: Promise<{ id: string
     return (
       <div className="bg-background min-h-screen flex flex-col justify-center items-center text-zinc-900 dark:text-white">
         <h2 className="text-2xl font-bebas tracking-widest uppercase mb-4">Product Not Found</h2>
-        <button onClick={() => router.back()} className="text-[#ff0033] hover:underline font-poppins text-sm">Go Back</button>
+        <button onClick={() => router.back()} className="text-[#E30613] hover:underline font-poppins text-sm">Go Back</button>
       </div>
     );
   }
@@ -175,7 +175,7 @@ export default function ProductDetail({ params }: { params: Promise<{ id: string
           onClick={handleWishlistToggle} 
           className="text-foreground p-2 -mr-2 rounded-full active:bg-zinc-100 dark:active:bg-white/5 transition-colors"
         >
-          <Heart size={22} className={isWishlisted ? "fill-[#ff0033] text-[#ff0033]" : ""} />
+          <Heart size={22} className={isWishlisted ? "fill-[#E30613] text-[#E30613]" : ""} />
         </button>
       </div>
 
@@ -187,7 +187,7 @@ export default function ProductDetail({ params }: { params: Promise<{ id: string
           </div>
           <button 
             onClick={handleBack}
-            className="flex items-center gap-1.5 text-xs font-montserrat font-bold uppercase tracking-wider text-zinc-500 hover:text-[#ff0033] transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 text-xs font-montserrat font-bold uppercase tracking-wider text-zinc-500 hover:text-[#E30613] transition-colors cursor-pointer"
           >
             <ArrowLeft size={14} />
             <span>Go Back</span>
@@ -225,7 +225,7 @@ export default function ProductDetail({ params }: { params: Promise<{ id: string
                   <button 
                     key={i} 
                     onClick={() => handleThumbnailClick(img)}
-                    className={`aspect-square bg-zinc-100 dark:bg-zinc-900 rounded-xl border ${activeImage === img ? 'border-[#ff0033]' : 'border-zinc-200 dark:border-white/5 hover:border-[#ff0033]/50 dark:hover:border-white/30'} transition-colors overflow-hidden`}
+                    className={`aspect-square bg-zinc-100 dark:bg-zinc-900 rounded-xl border ${activeImage === img ? 'border-[#E30613]' : 'border-zinc-200 dark:border-white/5 hover:border-[#E30613]/50 dark:hover:border-white/30'} transition-colors overflow-hidden`}
                   >
                     <img src={optimizeImageUrl(img, 200)} alt="" className="w-full h-full object-cover" />
                   </button>
@@ -238,7 +238,7 @@ export default function ProductDetail({ params }: { params: Promise<{ id: string
           <div className="md:col-span-7 flex flex-col px-4 pt-6 md:px-0 md:pt-0">
             <div className="flex justify-between items-start mb-2">
               <h1 className="text-3xl md:text-5xl font-bebas text-black dark:text-white tracking-wide leading-none">{product.name}</h1>
-              <button className="hidden md:flex text-zinc-500 dark:text-gray-400 hover:text-[#ff0033] transition-colors p-2 rounded-full hover:bg-zinc-100 dark:hover:bg-white/5">
+              <button className="hidden md:flex text-zinc-500 dark:text-gray-400 hover:text-[#E30613] transition-colors p-2 rounded-full hover:bg-zinc-100 dark:hover:bg-white/5">
                 <Share2 size={24} />
               </button>
             </div>
@@ -247,7 +247,7 @@ export default function ProductDetail({ params }: { params: Promise<{ id: string
               onClick={scrollToReviews}
               className="flex items-center space-x-3 mb-4 cursor-pointer hover:opacity-80 transition-opacity text-left bg-transparent border-none p-0 outline-none"
             >
-              <div className="flex text-[#ff0033]">
+              <div className="flex text-[#E30613]">
                 {[...Array(5)].map((_, i) => {
                   const rating = reviewStats.averageRating || 0;
                   const isFilled = i < Math.round(rating);
@@ -255,12 +255,12 @@ export default function ProductDetail({ params }: { params: Promise<{ id: string
                     <Star 
                       key={i} 
                       size={14} 
-                      className={isFilled ? "fill-[#ff0033] text-[#ff0033]" : "text-zinc-350 dark:text-gray-600"} 
+                      className={isFilled ? "fill-[#E30613] text-[#E30613]" : "text-zinc-350 dark:text-gray-600"} 
                     />
                   );
                 })}
               </div>
-              <span className="text-xs font-poppins text-gray-500 hover:text-[#ff0033] hover:underline transition-colors font-medium">
+              <span className="text-xs font-poppins text-gray-500 hover:text-[#E30613] hover:underline transition-colors font-medium">
                 {reviewStats.totalReviews === 0 
                   ? "No reviews yet (Be the first)" 
                   : `${reviewStats.totalReviews} ${reviewStats.totalReviews === 1 ? 'Review' : 'Reviews'}`}
@@ -275,7 +275,7 @@ export default function ProductDetail({ params }: { params: Promise<{ id: string
                 </span>
               )}
               {displayDiscount > 0 && (
-                <span className="bg-[#ff0033] text-white text-[10px] md:text-xs px-2 py-1 mb-1.5 font-bold uppercase tracking-wider rounded">
+                <span className="bg-[#E30613] text-white text-[10px] md:text-xs px-2 py-1 mb-1.5 font-bold uppercase tracking-wider rounded">
                   -{displayDiscount}% OFF
                 </span>
               )}
@@ -317,7 +317,7 @@ export default function ProductDetail({ params }: { params: Promise<{ id: string
                     onClick={() => setSelectedSize(size)}
                     className={`flex-1 min-w-[60px] py-3 rounded-lg border transition-all ${
                       selectedSize === size 
-                        ? 'border-[#ff0033] bg-[#ff0033]/10 text-[#ff0033] font-bold' 
+                        ? 'border-[#E30613] bg-[#E30613]/10 text-[#E30613] font-bold' 
                         : 'border-zinc-200 dark:border-white/10 text-zinc-700 dark:text-gray-300 hover:border-zinc-400 dark:hover:border-white/30 hover:bg-zinc-50 dark:hover:bg-white/5'
                     } font-poppins text-sm`}
                   >
@@ -341,7 +341,7 @@ export default function ProductDetail({ params }: { params: Promise<{ id: string
                   <span>Add To Cart</span>
                 </button>
                 
-                <button onClick={handleBuyNow} className="flex-1 h-12 bg-[#ff0033] text-white hover:bg-[#cc0029] active:scale-[0.98] rounded-lg transition-all flex items-center justify-center font-montserrat uppercase tracking-wider font-bold text-xs sm:text-sm space-x-2 shadow-[0_0_15px_rgba(255,0,51,0.3)]">
+                <button onClick={handleBuyNow} className="flex-1 h-12 bg-[#E30613] text-white hover:bg-[#c20510] active:scale-[0.98] rounded-lg transition-all flex items-center justify-center font-montserrat uppercase tracking-wider font-bold text-xs sm:text-sm space-x-2 ">
                   <span>Buy Now</span>
                 </button>
                 
@@ -349,7 +349,7 @@ export default function ProductDetail({ params }: { params: Promise<{ id: string
                   onClick={handleWishlistToggle}
                   className="w-12 h-12 border border-zinc-300 dark:border-white/20 rounded-lg text-zinc-550 dark:text-white hover:bg-zinc-100 dark:hover:bg-white/5 active:scale-[0.98] transition-all flex items-center justify-center flex-shrink-0"
                 >
-                  <Heart size={20} className={isWishlisted ? "fill-[#ff0033] text-[#ff0033]" : ""} />
+                  <Heart size={20} className={isWishlisted ? "fill-[#E30613] text-[#E30613]" : ""} />
                 </button>
               </div>
             </div>
@@ -357,11 +357,11 @@ export default function ProductDetail({ params }: { params: Promise<{ id: string
             {/* Meta Info */}
             <div className="border-t border-zinc-200 dark:border-white/5 pt-6 space-y-4 mb-8">
               <div className="flex items-center space-x-3 text-sm text-zinc-650 dark:text-gray-400 font-poppins bg-zinc-50 dark:bg-white/5 p-4 rounded-xl border border-zinc-200 dark:border-white/5">
-                <Truck size={20} className="text-[#ff0033]" />
+                <Truck size={20} className="text-[#E30613]" />
                 <span>Free express shipping on orders over ₹150</span>
               </div>
               <div className="flex items-center space-x-3 text-sm text-zinc-650 dark:text-gray-400 font-poppins bg-zinc-50 dark:bg-white/5 p-4 rounded-xl border border-zinc-200 dark:border-white/5">
-                <ShieldAlert size={20} className="text-[#ff0033]" />
+                <ShieldAlert size={20} className="text-[#E30613]" />
                 <span>30-day premium return policy.</span>
               </div>
             </div>

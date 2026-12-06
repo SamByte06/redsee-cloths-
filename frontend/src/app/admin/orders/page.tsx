@@ -7,9 +7,10 @@ import { useRouter } from 'next/navigation';
 import api from '@/lib/axios';
 import { 
   Search, Filter, ChevronDown, ChevronUp, 
-  Package, MapPin, Truck, Save, Phone, ShoppingBag
+  Package, MapPin, Truck, Save, Phone, ShoppingBag, Copy, Check, ExternalLink, CheckCircle2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { getSocket } from '@/lib/socket';
 
 export default function AdminOrders() {
   const { user } = useSelector((state: RootState) => state.auth);
@@ -22,10 +23,12 @@ export default function AdminOrders() {
   // Expandable Order ID
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
 
-  // Tracking Edit fields
+  // Tracking & Reseller Edit fields
   const [editingCourier, setEditingCourier] = useState('');
   const [editingTrackingId, setEditingTrackingId] = useState('');
+  const [editingMeeshoOrderId, setEditingMeeshoOrderId] = useState('');
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
+  const [copiedOrderId, setCopiedOrderId] = useState<string | null>(null);
 
   // Filters State
   const [showFilters, setShowFilters] = useState(false);
@@ -40,6 +43,16 @@ export default function AdminOrders() {
       return;
     }
     fetchOrders();
+
+    const socket = getSocket();
+    socket.connect();
+    const handleNewOrder = () => {
+      fetchOrders();
+    };
+    socket.on('new_order', handleNewOrder);
+    return () => {
+      socket.off('new_order', handleNewOrder);
+    };
   }, [user]);
 
   const fetchOrders = async () => {
@@ -62,20 +75,56 @@ export default function AdminOrders() {
       setExpandedOrderId(order._id);
       setEditingCourier(order.courier || '');
       setEditingTrackingId(order.trackingId || '');
+      setEditingMeeshoOrderId(order.meeshoOrderId || '');
     }
   };
 
-  const handleUpdateTracking = async (orderId: string) => {
+  const handleCopyAddress = (order: any) => {
+    const addr = order.shippingAddress || {};
+    const text = [
+      addr.name || order.userId?.name || '',
+      addr.phone ? `Phone: ${addr.phone}` : '',
+      addr.street || '',
+      `${addr.city || ''}, ${addr.state || ''} - ${addr.zipCode || ''}`,
+      addr.country || 'India',
+    ].filter(Boolean).join('\n');
+    navigator.clipboard.writeText(text);
+    setCopiedOrderId(order._id);
+    setTimeout(() => setCopiedOrderId(null), 2000);
+  };
+
+  const handleVerifyUpiPayment = async (orderId: string) => {
     try {
       setUpdatingOrderId(orderId);
       const config = { headers: { Authorization: `Bearer ${user?.token}` } };
-      const { data } = await api.put(`/api/orders/${orderId}`, { 
-        courier: editingCourier, 
-        trackingId: editingTrackingId 
+      const { data } = await api.put(`/api/orders/${orderId}`, {
+        paymentStatus: 'Completed',
+        status: 'Confirmed',
       }, config);
+      setOrders(orders.map(o => o._id === orderId ? data : o));
+    } catch (err: any) {
+      alert(err.response?.data?.message || 'Error verifying payment.');
+    } finally {
+      setUpdatingOrderId(null);
+    }
+  };
+
+  const handleUpdateTracking = async (orderId: string, markOrderedOnMeesho = false) => {
+    try {
+      setUpdatingOrderId(orderId);
+      const config = { headers: { Authorization: `Bearer ${user?.token}` } };
+      const payload: any = {
+        courier: editingCourier,
+        trackingId: editingTrackingId,
+        meeshoOrderId: editingMeeshoOrderId,
+      };
+      if (markOrderedOnMeesho) {
+        payload.status = 'Ordered on Meesho';
+      }
+      const { data } = await api.put(`/api/orders/${orderId}`, payload, config);
       
       setOrders(orders.map(o => o._id === orderId ? data : o));
-      alert('Tracking information updated successfully!');
+      alert(markOrderedOnMeesho ? 'Marked as Ordered on Meesho!' : 'Fulfillment & tracking updated!');
     } catch (err: any) {
       alert(err.response?.data?.message || 'Error updating tracking information.');
     } finally {
@@ -126,7 +175,7 @@ export default function AdminOrders() {
       return 0;
     });
 
-  const statuses = ['Pending', 'Confirmed', 'Packed', 'Shipped', 'Out for Delivery', 'Delivered', 'Cancelled'];
+  const statuses = ['Pending', 'Confirmed', 'Ordered on Meesho', 'Packed', 'Shipped', 'Out for Delivery', 'Delivered', 'Cancelled'];
   const paymentStatuses = ['Pending', 'Completed', 'Failed', 'Refunded'];
 
   return (
@@ -514,10 +563,20 @@ export default function AdminOrders() {
                         <td className="px-6 py-4 text-sm font-medium text-zinc-850 dark:text-gray-300">
                           <div className="flex flex-col space-y-1">
                             <span className="text-xs font-montserrat uppercase font-bold text-zinc-700 dark:text-gray-300">{order.paymentMethod}</span>
-                            {order.paymentMethod === 'UPI' && order.razorpayPaymentId && (
-                              <span className="text-[10px] font-mono text-[#ff0033] bg-[#ff0033]/5 border border-[#ff0033]/15 px-1.5 py-0.5 rounded w-fit" title="UTR Reference">
-                                UTR: {order.razorpayPaymentId}
+                            {order.paymentMethod === 'UPI' && (order.utrNumber || order.razorpayPaymentId) && (
+                              <span className="text-[10px] font-mono text-[#E30613] bg-[#E30613]/5 border border-[#E30613]/20 px-1.5 py-0.5 rounded w-fit" title="UTR Reference">
+                                UTR: {order.utrNumber || order.razorpayPaymentId}
                               </span>
+                            )}
+                            {order.paymentMethod === 'UPI' && (order.paymentStatus || 'Pending') === 'Pending' && (
+                              <button
+                                onClick={() => handleVerifyUpiPayment(order._id)}
+                                disabled={updatingOrderId === order._id}
+                                className="inline-flex items-center gap-1 bg-green-600 hover:bg-green-700 text-white text-[10px] font-bold uppercase px-2 py-1 rounded w-fit cursor-pointer"
+                              >
+                                <CheckCircle2 size={11} />
+                                <span>Verify UPI</span>
+                              </button>
                             )}
                             <div className="relative inline-block w-fit mt-1">
                               <select 
@@ -602,6 +661,24 @@ export default function AdminOrders() {
                                             <p className="text-[10px] text-zinc-500 dark:text-gray-500 mt-0.5">
                                               Size: <span className="font-bold text-zinc-700 dark:text-gray-300">{item.size || 'N/A'}</span> | Color: <span className="font-bold text-zinc-700 dark:text-gray-300">{item.color || 'N/A'}</span>
                                             </p>
+                                            <div className="flex items-center gap-3 mt-1">
+                                              {prod?.supplierCost > 0 && (
+                                                <span className="text-[10px] font-semibold text-green-600 dark:text-green-400">
+                                                  Cost: ₹{prod.supplierCost} | Profit: ₹{(item.price - prod.supplierCost) * item.quantity}
+                                                </span>
+                                              )}
+                                              {prod?.supplierUrl && (
+                                                <a
+                                                  href={prod.supplierUrl}
+                                                  target="_blank"
+                                                  rel="noopener noreferrer"
+                                                  className="inline-flex items-center gap-1 text-[10px] font-bold uppercase text-[#E30613] hover:underline"
+                                                >
+                                                  <span>Open Meesho</span>
+                                                  <ExternalLink size={10} />
+                                                </a>
+                                              )}
+                                            </div>
                                           </div>
                                         </div>
                                         <div className="text-right">
@@ -618,10 +695,19 @@ export default function AdminOrders() {
                               <div className="space-y-6">
                                 {/* Shipping Address */}
                                 <div className="space-y-3">
-                                  <h4 className="text-sm font-montserrat uppercase font-bold tracking-wider text-[#ff0033] flex items-center gap-2">
-                                    <MapPin size={16} />
-                                    <span>Shipping Details</span>
-                                  </h4>
+                                  <div className="flex items-center justify-between">
+                                    <h4 className="text-sm font-montserrat uppercase font-bold tracking-wider text-[#E30613] flex items-center gap-2">
+                                      <MapPin size={16} />
+                                      <span>Shipping Details</span>
+                                    </h4>
+                                    <button
+                                      onClick={() => handleCopyAddress(order)}
+                                      className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase px-2.5 py-1 rounded border border-[#E5E5E5] dark:border-white/15 hover:border-[#E30613] text-zinc-700 dark:text-gray-200 cursor-pointer"
+                                    >
+                                      {copiedOrderId === order._id ? <Check size={12} className="text-green-600" /> : <Copy size={12} />}
+                                      <span>{copiedOrderId === order._id ? 'Copied!' : 'Copy Address'}</span>
+                                    </button>
+                                  </div>
                                   <div className="p-4 bg-white dark:bg-white/5 border border-zinc-200 dark:border-white/10 rounded-xl space-y-2 text-xs shadow-sm dark:shadow-none">
                                     <p className="font-bold text-zinc-800 dark:text-white">{order.shippingAddress?.name || order.userId?.name}</p>
                                     <p className="text-zinc-650 dark:text-gray-300 leading-relaxed">
@@ -643,6 +729,16 @@ export default function AdminOrders() {
                                     <span>Delivery Tracking</span>
                                   </h4>
                                   <div className="p-4 bg-white dark:bg-white/5 border border-zinc-200 dark:border-white/10 rounded-xl space-y-4 shadow-sm dark:shadow-none">
+                                    <div>
+                                      <label className="block text-[10px] font-montserrat uppercase tracking-wider text-zinc-500 dark:text-gray-500 font-bold mb-1">Meesho Order ID (Reseller)</label>
+                                      <input
+                                        type="text"
+                                        placeholder="e.g. MSH-98421034"
+                                        value={editingMeeshoOrderId}
+                                        onChange={(e) => setEditingMeeshoOrderId(e.target.value)}
+                                        className="w-full bg-zinc-50 dark:bg-black/40 border border-zinc-200 dark:border-white/10 focus:border-[#E30613] rounded-lg px-3 py-1.5 text-xs text-black dark:text-white outline-none"
+                                      />
+                                    </div>
                                     <div className="grid grid-cols-2 gap-4">
                                       <div className="space-y-1">
                                         <label className="block text-[10px] font-montserrat uppercase tracking-wider text-zinc-500 dark:text-gray-500 font-bold">Courier Partner</label>
@@ -651,7 +747,7 @@ export default function AdminOrders() {
                                           placeholder="e.g. Delhivery, Bluedart" 
                                           value={editingCourier}
                                           onChange={(e) => setEditingCourier(e.target.value)}
-                                          className="w-full bg-zinc-50 dark:bg-black/40 border border-zinc-200 dark:border-white/10 focus:border-[#ff0033] rounded-lg px-3 py-1.5 text-xs text-black dark:text-white outline-none"
+                                          className="w-full bg-zinc-50 dark:bg-black/40 border border-zinc-200 dark:border-white/10 focus:border-[#E30613] rounded-lg px-3 py-1.5 text-xs text-black dark:text-white outline-none"
                                         />
                                       </div>
                                       <div className="space-y-1">
@@ -661,15 +757,22 @@ export default function AdminOrders() {
                                           placeholder="e.g. 1234567890" 
                                           value={editingTrackingId}
                                           onChange={(e) => setEditingTrackingId(e.target.value)}
-                                          className="w-full bg-zinc-50 dark:bg-black/40 border border-zinc-200 dark:border-white/10 focus:border-[#ff0033] rounded-lg px-3 py-1.5 text-xs text-black dark:text-white outline-none"
+                                          className="w-full bg-zinc-50 dark:bg-black/40 border border-zinc-200 dark:border-white/10 focus:border-[#E30613] rounded-lg px-3 py-1.5 text-xs text-black dark:text-white outline-none"
                                         />
                                       </div>
                                     </div>
-                                    <div className="flex justify-end pt-1">
+                                    <div className="flex flex-wrap justify-end gap-2 pt-1">
                                       <button
-                                        onClick={() => handleUpdateTracking(order._id)}
+                                        onClick={() => handleUpdateTracking(order._id, true)}
                                         disabled={updatingOrderId === order._id}
-                                        className="bg-[#ff0033] hover:bg-[#cc0029] disabled:bg-zinc-700 text-white px-5 py-2.5 rounded-lg text-xs font-montserrat font-bold tracking-widest uppercase transition-all flex items-center gap-1.5 shadow-[0_0_15px_rgba(255,0,51,0.2)] active:scale-95 cursor-pointer border-none"
+                                        className="bg-[#111111] hover:bg-black text-white px-4 py-2.5 rounded-lg text-xs font-bold tracking-wider uppercase transition-all cursor-pointer"
+                                      >
+                                        Mark Ordered on Meesho
+                                      </button>
+                                      <button
+                                        onClick={() => handleUpdateTracking(order._id, false)}
+                                        disabled={updatingOrderId === order._id}
+                                        className="bg-[#E30613] hover:bg-[#c20510] disabled:bg-zinc-700 text-white px-5 py-2.5 rounded-lg text-xs font-montserrat font-bold tracking-widest uppercase transition-all flex items-center gap-1.5 cursor-pointer border-none"
                                       >
                                         <Save size={12} />
                                         <span>{updatingOrderId === order._id ? 'Saving...' : 'Save Tracking'}</span>

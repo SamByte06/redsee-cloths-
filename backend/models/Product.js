@@ -25,6 +25,9 @@ const productSchema = new mongoose.Schema({
     finalPrice: { type: Number, required: true }
   },
 
+  supplierUrl: { type: String, default: '' },
+  supplierCost: { type: Number, default: 0 },
+
   variants: [variantSchema],
   
   images: { type: [mongoose.Schema.Types.Mixed], default: [] },

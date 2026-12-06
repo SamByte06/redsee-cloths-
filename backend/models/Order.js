@@ -11,7 +11,7 @@ const orderSchema = new mongoose.Schema({
     price: Number
   }],
   paymentStatus: { type: String, enum: ['Pending', 'Completed', 'Failed', 'Refunded'], default: 'Pending' },
-  orderStatus: { type: String, enum: ['Pending', 'Confirmed', 'Packed', 'Shipped', 'Out for Delivery', 'Delivered', 'Cancelled'], default: 'Pending' },
+  orderStatus: { type: String, enum: ['Pending', 'Confirmed', 'Ordered on Meesho', 'Packed', 'Shipped', 'Out for Delivery', 'Delivered', 'Cancelled'], default: 'Pending' },
   shippingAddress: {
     name: String,
     street: String,
@@ -22,6 +22,9 @@ const orderSchema = new mongoose.Schema({
     phone: String,
   },
   paymentMethod: { type: String, enum: ['Razorpay', 'UPI', 'COD'], required: true },
+  utrNumber: { type: String },
+  meeshoOrderId: { type: String },
+  resellerNotes: { type: String },
   trackingId: { type: String },
   courier: { type: String },
   totalAmount: { type: Number, required: true },

@@ -27,6 +27,8 @@ export default function AddProduct() {
   const [brand, setBrand] = useState('Redsee Store');
   const [originalPrice, setOriginalPrice] = useState(0);
   const [discountPercentage, setDiscountPercentage] = useState(0);
+  const [supplierUrl, setSupplierUrl] = useState('');
+  const [supplierCost, setSupplierCost] = useState(0);
   const [images, setImages] = useState<(string | CloudinaryImage)[]>([]);
   const [tags, setTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState('');
@@ -150,6 +152,8 @@ export default function AddProduct() {
           discountPercentage,
           finalPrice: 0 // Backend auto-calculates this
         },
+        supplierUrl,
+        supplierCost,
         variants,
         images,
         tags,
@@ -280,6 +284,41 @@ export default function AddProduct() {
                 <div className="w-full bg-zinc-200 dark:bg-black/80 border border-zinc-300 dark:border-white/5 rounded-lg px-4 py-3 text-[#ff0033] font-bold outline-none cursor-not-allowed">
                   ₹{Math.round(originalPrice - (originalPrice * discountPercentage) / 100)}
                 </div>
+              </div>
+            </div>
+          </div>
+
+          {/* RESELLER / MEESHO SOURCE (ADMIN ONLY) */}
+          <div className="bg-white dark:bg-white/5 border border-zinc-200 dark:border-white/10 rounded-xl p-6 md:p-8 shadow-sm dark:shadow-none">
+            <h2 className="text-xl font-bebas text-black dark:text-white tracking-widest uppercase mb-2 border-b border-zinc-200 dark:border-white/10 pb-4">
+              Reseller / Meesho Source (Admin Only)
+            </h2>
+            <p className="text-xs text-zinc-500 dark:text-gray-400 font-poppins mb-5">
+              Hidden from customers. Used in Admin Orders for 1-click ordering on Meesho and profit tracking.
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="md:col-span-2">
+                <label className="block text-xs font-montserrat tracking-widest text-zinc-500 dark:text-gray-500 uppercase mb-2">Meesho / Supplier Product Link</label>
+                <input
+                  type="url"
+                  placeholder="https://www.meesho.com/..."
+                  value={supplierUrl}
+                  onChange={e => setSupplierUrl(e.target.value)}
+                  className="w-full bg-zinc-50 dark:bg-black/40 border border-zinc-200 dark:border-white/10 focus:border-[#E30613] rounded-lg px-4 py-3 text-black dark:text-white outline-none transition-colors text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-montserrat tracking-widest text-zinc-500 dark:text-gray-500 uppercase mb-2">Meesho Cost (₹)</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={supplierCost}
+                  onChange={e => setSupplierCost(Number(e.target.value))}
+                  className="w-full bg-zinc-50 dark:bg-black/40 border border-zinc-200 dark:border-white/10 focus:border-[#E30613] rounded-lg px-4 py-3 text-black dark:text-white outline-none transition-colors"
+                />
+                <p className="text-[11px] font-semibold mt-1.5 text-green-600 dark:text-green-400">
+                  Est. Profit: ₹{Math.max(0, Math.round(originalPrice - (originalPrice * discountPercentage) / 100) - supplierCost)}
+                </p>
               </div>
             </div>
           </div>

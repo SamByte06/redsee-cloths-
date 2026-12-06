@@ -7,22 +7,38 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { 
   LayoutDashboard, Package, ShoppingBag, Users, Settings, Archive, Tags, 
-  BadgePercent, Headphones, CalendarDays, Sparkles, Menu, X, User, LogOut, Camera, Star
+  BadgePercent, Headphones, CalendarDays, Sparkles, Menu, X, User, LogOut, Camera, Star, Bell
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { logout } from '@/store/authSlice';
 import api from '@/lib/axios';
+import { getSocket } from '@/lib/socket';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const { user } = useSelector((state: RootState) => state.auth);
   const router = useRouter();
   const dispatch = useDispatch();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [newOrderAlert, setNewOrderAlert] = useState<any>(null);
+  const [unreadOrders, setUnreadOrders] = useState(0);
 
   useEffect(() => {
     if (!user || !['admin', 'coadmin'].includes(user.role)) {
       router.push('/auth');
+      return;
     }
+
+    const socket = getSocket();
+    socket.connect();
+    const handleNewOrder = (orderData: any) => {
+      setNewOrderAlert(orderData);
+      setUnreadOrders((prev) => prev + 1);
+    };
+    socket.on('new_order', handleNewOrder);
+
+    return () => {
+      socket.off('new_order', handleNewOrder);
+    };
   }, [user, router]);
 
   if (!user || !['admin', 'coadmin'].includes(user.role)) return null;
@@ -191,8 +207,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <Link href="/admin/studio" className="flex items-center text-gray-300 hover:text-white hover:bg-white/5 p-3 rounded-lg transition-all">
             <Camera size={20} className="mr-3" /> Studio Management
           </Link>
-          <Link href="/admin/orders" className="flex items-center text-gray-300 hover:text-white hover:bg-white/5 p-3 rounded-lg transition-all">
-            <ShoppingBag size={20} className="mr-3" /> Orders
+          <Link href="/admin/orders" onClick={() => setUnreadOrders(0)} className="flex items-center justify-between text-gray-300 hover:text-white hover:bg-white/5 p-3 rounded-lg transition-all">
+            <span className="flex items-center"><ShoppingBag size={20} className="mr-3" /> Orders</span>
+            {unreadOrders > 0 && (
+              <span className="bg-[#E30613] text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
+                {unreadOrders}
+              </span>
+            )}
           </Link>
           <Link href="/admin/discounts" className="flex items-center text-gray-300 hover:text-white hover:bg-white/5 p-3 rounded-lg transition-all">
             <BadgePercent size={20} className="mr-3" /> Discounts
@@ -242,6 +263,40 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
       {/* Main Content */}
       <main className="flex-1 p-4 md:p-8">
+        {newOrderAlert && (
+          <div className="mb-6 bg-[#111111] text-white border border-[#E30613] rounded px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <Bell size={18} className="text-[#E30613] flex-shrink-0" />
+              <div className="text-xs">
+                <span className="font-bold uppercase tracking-wider text-[#E30613] mr-2">
+                  New Order Initiated
+                </span>
+                <span className="font-semibold">
+                  #{String(newOrderAlert._id).slice(0, 10).toUpperCase()} — ₹{newOrderAlert.totalAmount} ({newOrderAlert.paymentMethod})
+                </span>
+                {newOrderAlert.utrNumber && (
+                  <span className="ml-2 font-mono text-gray-300">UTR: {newOrderAlert.utrNumber}</span>
+                )}
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <Link
+                href="/admin/orders"
+                onClick={() => { setNewOrderAlert(null); setUnreadOrders(0); }}
+                className="bg-[#E30613] text-white px-3 py-1.5 rounded text-[11px] font-bold uppercase tracking-wider hover:bg-[#c20510] transition-colors"
+              >
+                Verify / Open Order
+              </Link>
+              <button
+                onClick={() => setNewOrderAlert(null)}
+                className="text-gray-400 hover:text-white p-1 cursor-pointer"
+                aria-label="Dismiss alert"
+              >
+                <X size={14} />
+              </button>
+            </div>
+          </div>
+        )}
         {children}
       </main>
     </div>

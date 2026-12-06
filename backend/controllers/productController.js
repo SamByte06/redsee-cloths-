@@ -52,7 +52,9 @@ const getProducts = async (req, res) => {
     const section = req.query.section ? { section: { $regex: `^${req.query.section}$`, $options: "i" } } : {};
     const banner = req.query.banner ? { bannerId: req.query.banner } : {};
 
-    const products = await Product.find({ ...keyword, ...category, ...section, ...banner, published: true }).sort({ createdAt: -1 });
+    const products = await Product.find({ ...keyword, ...category, ...section, ...banner, published: true })
+      .select('-supplierUrl -supplierCost')
+      .sort({ createdAt: -1 });
     res.json(products);
   } catch (error) {
     res.status(500).json({ message: 'Server Error fetching products', error: error.message });
@@ -76,7 +78,7 @@ const getAdminProducts = async (req, res) => {
 // @access  Public
 const getProductById = async (req, res) => {
   try {
-    const product = await Product.findById(req.params.id);
+    const product = await Product.findById(req.params.id).select('-supplierUrl -supplierCost');
     if (product) {
       product.clicks = (product.clicks || 0) + 1;
       await product.save();
@@ -103,6 +105,8 @@ const createProduct = async (req, res) => {
       bannerId,
       brand,
       pricing,
+      supplierUrl,
+      supplierCost,
       variants,
       images,
       tags,
@@ -123,6 +127,8 @@ const createProduct = async (req, res) => {
       bannerId: bannerId || null,
       brand: brand || 'Redsee Store',
       pricing,
+      supplierUrl: supplierUrl || '',
+      supplierCost: Number(supplierCost) || 0,
       variants,
       images,
       tags,
@@ -152,6 +158,8 @@ const updateProduct = async (req, res) => {
       bannerId,
       brand,
       pricing,
+      supplierUrl,
+      supplierCost,
       variants,
       images,
       tags,
@@ -173,6 +181,8 @@ const updateProduct = async (req, res) => {
       product.bannerId = bannerId !== undefined ? (bannerId || null) : product.bannerId;
       product.brand = brand || product.brand;
       product.pricing = pricing || product.pricing;
+      if (supplierUrl !== undefined) product.supplierUrl = supplierUrl;
+      if (supplierCost !== undefined) product.supplierCost = Number(supplierCost) || 0;
       product.variants = variants || product.variants;
       product.images = images || product.images;
       product.tags = tags || product.tags;
