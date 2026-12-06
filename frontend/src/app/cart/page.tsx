@@ -140,7 +140,7 @@ export default function Cart() {
                   </Link>
                   <div className="mt-4 flex items-center justify-center space-x-2 text-zinc-500 dark:text-gray-500">
                     <ShieldCheck size={16} />
-                    <p className="text-xs font-poppins">Secure 256-bit SSL Checkout</p>
+                    <p className="text-xs font-poppins">Safe &amp; Secure Checkout</p>
                   </div>
                 </div>
               </div>
