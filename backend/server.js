@@ -20,8 +20,10 @@ app.use(morgan('dev'));
 
 // Vercel Serverless Connection Cache
 let cachedDb = null;
+let seedPromise = null;
 const connectDB = async () => {
     if (cachedDb && mongoose.connection.readyState === 1) {
+        if (seedPromise) await seedPromise;
         return cachedDb;
     }
     const uri = process.env.MONGO_URI || 'mongodb://localhost:27017/redsee';
@@ -29,8 +31,11 @@ const connectDB = async () => {
         serverSelectionTimeoutMS: 5000,
     });
     console.log('MongoDB Connected (Serverless)');
-    const seedAdmin = require('./utils/seedAdmin');
-    seedAdmin();
+    if (!seedPromise) {
+        const seedAdmin = require('./utils/seedAdmin');
+        seedPromise = seedAdmin().catch((err) => console.error('Seed warning:', err.message));
+    }
+    await seedPromise;
     return cachedDb;
 };
 

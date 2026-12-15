@@ -12,7 +12,10 @@ export default function LoadingScreen({ onComplete }: LoadingScreenProps) {
   const rafRef = useRef<number>(0);
   const startTimeRef = useRef<number>(0);
   const onCompleteRef = useRef(onComplete);
-  onCompleteRef.current = onComplete;
+
+  useEffect(() => {
+    onCompleteRef.current = onComplete;
+  }, [onComplete]);
 
   useEffect(() => {
     document.body.classList.add("overflow-hidden");

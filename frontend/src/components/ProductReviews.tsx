@@ -153,7 +153,7 @@ export default function ProductReviews({ productId, onStatsChange }: ProductRevi
     setStats((prev: any) => {
       let total = prev.totalReviews || 0;
       let sum = (prev.averageRating || 0) * total;
-      let breakdown = prev.ratingBreakdown 
+      const breakdown = prev.ratingBreakdown 
         ? { ...prev.ratingBreakdown } 
         : { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
       const ratingKey = Math.round(review.rating) as 5 | 4 | 3 | 2 | 1;

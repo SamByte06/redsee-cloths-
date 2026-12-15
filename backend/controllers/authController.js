@@ -5,19 +5,22 @@ const admin = require('firebase-admin');
 const crypto = require('crypto');
 const sendEmail = require('../utils/sendEmail');
 
-// Initialize Firebase Admin (Only works if credentials are provided in env, else we mock verification for preview)
+// Initialize Firebase Admin (Only works if credentials are provided in env)
 try {
-  if (process.env.FIREBASE_PROJECT_ID) {
+  if (process.env.FIREBASE_PROJECT_ID && process.env.FIREBASE_CLIENT_EMAIL && process.env.FIREBASE_PRIVATE_KEY) {
+    const privateKey = process.env.FIREBASE_PRIVATE_KEY
+      .replace(/^["']|["']$/g, '')
+      .replace(/\\n/g, '\n');
     admin.initializeApp({
       credential: admin.credential.cert({
         projectId: process.env.FIREBASE_PROJECT_ID,
         clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-        privateKey: process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n'),
+        privateKey,
       }),
     });
   }
 } catch (error) {
-  console.log('Firebase Admin initialization skipped (missing or invalid credentials)');
+  console.log('Firebase Admin initialization skipped:', error.message);
 }
 
 const generateTokenAndSetCookie = (res, userId) => {
@@ -25,10 +28,11 @@ const generateTokenAndSetCookie = (res, userId) => {
     expiresIn: '30d',
   });
 
+  const isProd = process.env.NODE_ENV === 'production';
   res.cookie('jwt', token, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'strict',
+    secure: isProd,
+    sameSite: isProd ? 'none' : 'lax',
     maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
   });
 
@@ -268,10 +272,15 @@ const verifyPasswordSetup = async (req, res) => {
 // @route   POST /api/auth/send-email-otp
 // @access  Public
 const sendEmailOtp = async (req, res) => {
-  const { name, email, password } = req.body;
+  const { name, email, password } = req.body || {};
+
+  if (!name || !email || !password) {
+    return res.status(400).json({ message: 'Name, email, and password are required' });
+  }
 
   try {
-    let user = await User.findOne({ email });
+    const normalizedEmail = String(email).trim().toLowerCase();
+    let user = await User.findOne({ email: normalizedEmail });
 
     if (user && user.isVerified) {
       return res.status(400).json({ message: 'User already exists and is verified' });
@@ -286,12 +295,12 @@ const sendEmailOtp = async (req, res) => {
     const otpExpire = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
 
     let role = 'user';
-    if (email === 'sudhanshu@redsee.com') role = 'admin';
-    else if (email === 'staff@redsee.com') role = 'coadmin';
+    if (normalizedEmail === 'sudhanshu@redsee.com') role = 'admin';
+    else if (normalizedEmail === 'staff@redsee.com') role = 'coadmin';
 
     if (user) {
       // Update unverified user
-      user.name = name;
+      user.name = String(name).trim();
       user.password = hashedPassword;
       user.emailOtp = hashedOtp;
       user.otpExpire = otpExpire;
@@ -299,8 +308,8 @@ const sendEmailOtp = async (req, res) => {
       await user.save();
     } else {
       user = await User.create({
-        name,
-        email,
+        name: String(name).trim(),
+        email: normalizedEmail,
         password: hashedPassword,
         authProvider: 'email',
         isVerified: false,
@@ -313,8 +322,9 @@ const sendEmailOtp = async (req, res) => {
 
     const message = `Your Redsee verification code is: ${otp}\nThis code will expire in 10 minutes.`;
     
-    // For local development without SMTP, log the OTP
-    console.log(`\n\n=== OTP FOR ${email} IS: ${otp} ===\n\n`);
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(`\n\n=== OTP FOR ${normalizedEmail} IS: ${otp} ===\n\n`);
+    }
 
     await sendEmail({
       email: user.email,
@@ -324,7 +334,8 @@ const sendEmailOtp = async (req, res) => {
 
     res.status(200).json({ message: 'OTP sent to email' });
   } catch (error) {
-    res.status(500).json({ message: 'Server error', error: error.message });
+    console.error('sendEmailOtp error:', error);
+    res.status(500).json({ message: error.message || 'Unable to send OTP right now' });
   }
 };
 
@@ -332,13 +343,19 @@ const sendEmailOtp = async (req, res) => {
 // @route   POST /api/auth/verify-email-otp
 // @access  Public
 const verifyEmailOtp = async (req, res) => {
-  const { email, otp } = req.body;
+  const { email, otp } = req.body || {};
+
+  if (!email || !otp) {
+    return res.status(400).json({ message: 'Email and OTP are required' });
+  }
 
   try {
-    const hashedOtp = crypto.createHash('sha256').update(otp).digest('hex');
+    const normalizedEmail = String(email).trim().toLowerCase();
+    const cleanOtp = String(otp).trim();
+    const hashedOtp = crypto.createHash('sha256').update(cleanOtp).digest('hex');
     
     const user = await User.findOne({
-      email,
+      email: normalizedEmail,
       emailOtp: hashedOtp,
       otpExpire: { $gt: Date.now() },
     });
@@ -372,12 +389,15 @@ const verifyEmailOtp = async (req, res) => {
 // @route   POST /api/auth/login
 // @access  Public
 const login = async (req, res) => {
-  const { email, password } = req.body;
+  const { email, password } = req.body || {};
 
-
+  if (!email || !password) {
+    return res.status(400).json({ message: 'Please enter both email and password' });
+  }
 
   try {
-    const user = await User.findOne({ email });
+    const normalizedEmail = String(email).trim().toLowerCase();
+    const user = await User.findOne({ email: normalizedEmail });
 
     if (user && !user.isVerified && user.authProvider === 'email') {
       return res.status(401).json({ message: 'Please verify your email first before logging in' });
@@ -398,9 +418,9 @@ const login = async (req, res) => {
     } else {
       res.status(401).json({ message: 'Invalid email or password' });
     }
-  } catch(err) {
-    console.error("Login Error:", err);
-    res.status(500).json({ message: `Database error: ${err.message}`, error: err.message });
+  } catch (err) {
+    console.error('Login Error:', err);
+    res.status(500).json({ message: 'Unable to sign in right now. Please try again.' });
   }
 };
 

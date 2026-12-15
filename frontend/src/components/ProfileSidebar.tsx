@@ -43,7 +43,7 @@ export default function ProfileSidebar() {
     router.push('/auth');
   };
 
-  const SidebarContent = () => (
+  const sidebarContent = (
     <div className="flex flex-col h-full">
       {/* User Info Header */}
       <div className="flex items-center space-x-4 mb-8 p-4 bg-zinc-100 dark:bg-white/[0.02] rounded-xl border border-zinc-200 dark:border-white/5 shadow-inner">
@@ -138,7 +138,7 @@ export default function ProfileSidebar() {
 
       {/* Desktop Sidebar */}
       <div className="hidden md:block h-full bg-white dark:bg-[#0c0c0c] border border-zinc-200 dark:border-white/10 rounded-2xl p-6 relative shadow-lg dark:shadow-2xl transition-colors duration-300">
-        <SidebarContent />
+        {sidebarContent}
       </div>
 
       {/* Mobile Sidebar (Drawer) */}
@@ -152,7 +152,7 @@ export default function ProfileSidebar() {
         className="md:hidden overflow-hidden bg-white dark:bg-[#0c0c0c] border border-zinc-200 dark:border-white/10 rounded-2xl px-4 transition-colors duration-300"
       >
         <div className="py-6">
-          <SidebarContent />
+          {sidebarContent}
         </div>
       </motion.div>
     </>
