@@ -129,9 +129,8 @@ io.on('connection', (socket) => {
   });
 });
 
-// Vercel Serverless Functions need the app exported
-// Local development needs server.listen
-if (process.env.NODE_ENV !== 'production') {
+// Vercel Serverless Functions export the app; Render and local dev listen on PORT
+if (!process.env.VERCEL) {
     server.listen(PORT, () => console.log(`Server running on port ${PORT}`));
 }
 
