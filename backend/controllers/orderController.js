@@ -1,6 +1,54 @@
-const Order = require('../models/Order');
-const Product = require('../models/Product');
-const { validateAndCalculate, calculateTotals, decrementStock, generateUniqueOrderId } = require('./paymentController');
+const prisma = require('../config/prisma');
+const {
+  validateAndCalculate,
+  calculateTotals,
+  decrementStock,
+  generateUniqueOrderId,
+} = require('./paymentController');
+
+// Helper to hydrate products.product (and optionally userId -> { _id, id, name, email }) on orders
+const hydrateOrders = async (orders, { includeUser = false } = {}) => {
+  const isArray = Array.isArray(orders);
+  const list = isArray ? orders : orders ? [orders] : [];
+  if (list.length === 0) return isArray ? [] : null;
+
+  const productIds = new Set();
+  for (const o of list) {
+    if (Array.isArray(o.products)) {
+      for (const item of o.products) {
+        if (item && typeof item.product === 'string') {
+          productIds.add(item.product);
+        }
+      }
+    }
+  }
+
+  const prodMap = new Map();
+  if (productIds.size > 0) {
+    const prods = await prisma.product.findMany({
+      where: { id: { in: Array.from(productIds) } },
+    });
+    for (const p of prods) {
+      prodMap.set(p.id, p);
+    }
+  }
+
+  const hydrated = list.map((o) => {
+    const { user, ...rest } = o;
+    return {
+      ...rest,
+      userId: includeUser && user ? user : rest.userId,
+      products: Array.isArray(rest.products)
+        ? rest.products.map((item) => ({
+            ...item,
+            product: prodMap.get(item.product) || item.product,
+          }))
+        : [],
+    };
+  });
+
+  return isArray ? hydrated : hydrated[0];
+};
 
 const createOrder = async (req, res) => {
   try {
@@ -20,56 +68,56 @@ const createOrder = async (req, res) => {
     }
 
     // HARDCODED FALLBACK FOR PREVIEW
-    if (['1', '2', '3'].includes(req.user._id?.toString())) {
+    if (['1', '2', '3'].includes(req.user.id?.toString())) {
       const mockId = Math.floor(10000000 + Math.random() * 90000000).toString();
       return res.status(201).json({
         _id: mockId,
-        userId: req.user._id,
+        userId: req.user.id,
         products,
         shippingAddress,
         paymentMethod,
         totalAmount: 0,
-        paymentStatus: paymentMethod === 'UPI' ? 'Pending' : 'Pending',
+        paymentStatus: 'Pending',
         orderStatus: 'Confirmed',
-        razorpayPaymentId
+        razorpayPaymentId,
       });
     }
 
     // Server-side validation: fetch products from DB, verify stock, calculate prices
-    const items = products.map(p => ({
+    const items = products.map((p) => ({
       product: p.product,
       quantity: p.quantity,
       size: p.size,
-      color: p.color
+      color: p.color,
     }));
 
     const { validatedItems, subtotal } = await validateAndCalculate(items);
     const { totalAmount } = calculateTotals(subtotal);
 
     const orderId = await generateUniqueOrderId();
-    const order = new Order({
-      _id: orderId,
-      userId: req.user._id,
-      products: validatedItems,
-      shippingAddress,
-      paymentMethod,
-      totalAmount,
-      paymentStatus: 'Pending',
-      orderStatus: 'Pending',
-      utrNumber: paymentMethod === 'UPI' ? (utrNumber || razorpayPaymentId) : undefined,
-      razorpayPaymentId: paymentMethod === 'UPI' ? (razorpayPaymentId || utrNumber) : undefined,
+    const createdOrder = await prisma.order.create({
+      data: {
+        id: orderId,
+        userId: req.user.id,
+        products: validatedItems,
+        shippingAddress,
+        paymentMethod,
+        totalAmount,
+        paymentStatus: 'Pending',
+        orderStatus: 'Pending',
+        utrNumber: paymentMethod === 'UPI' ? (utrNumber || razorpayPaymentId || null) : null,
+        razorpayPaymentId: paymentMethod === 'UPI' ? (razorpayPaymentId || utrNumber || null) : null,
+      },
     });
-
-    const createdOrder = await order.save();
 
     // Decrement stock and increment salesCount
     await decrementStock(validatedItems);
 
-    // Notify Admin Panel in real-time
+    // Notify Admin Panel in real-time (when running with Socket.IO)
     const io = req.app.get('socketio');
     if (io) {
       io.emit('new_order', {
-        _id: createdOrder._id,
+        _id: createdOrder.id,
         totalAmount: createdOrder.totalAmount,
         paymentMethod: createdOrder.paymentMethod,
         utrNumber: createdOrder.utrNumber,
@@ -88,12 +136,16 @@ const createOrder = async (req, res) => {
 
 const getOrderById = async (req, res) => {
   try {
-    const order = await Order.findById(req.params.id)
-      .populate('userId', 'name email')
-      .populate('products.product');
+    const order = await prisma.order.findUnique({
+      where: { id: req.params.id },
+      include: {
+        user: { select: { id: true, name: true, email: true } },
+      },
+    });
 
     if (order) {
-      res.json(order);
+      const populated = await hydrateOrders(order, { includeUser: true });
+      res.json(populated);
     } else {
       res.status(404).json({ message: 'Order not found' });
     }
@@ -104,8 +156,12 @@ const getOrderById = async (req, res) => {
 
 const getMyOrders = async (req, res) => {
   try {
-    const orders = await Order.find({ userId: req.user._id }).populate('products.product');
-    res.json(orders);
+    const orders = await prisma.order.findMany({
+      where: { userId: req.user.id },
+      orderBy: { createdAt: 'desc' },
+    });
+    const populated = await hydrateOrders(orders);
+    res.json(populated);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -113,11 +169,14 @@ const getMyOrders = async (req, res) => {
 
 const getAllOrders = async (req, res) => {
   try {
-    const orders = await Order.find({})
-      .populate('userId', 'name email')
-      .populate('products.product')
-      .sort({ createdAt: -1 });
-    res.json(orders);
+    const orders = await prisma.order.findMany({
+      include: {
+        user: { select: { id: true, name: true, email: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    const populated = await hydrateOrders(orders, { includeUser: true });
+    res.json(populated);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -126,27 +185,31 @@ const getAllOrders = async (req, res) => {
 const updateOrderStatus = async (req, res) => {
   try {
     const { status, paymentStatus, courier, trackingId, meeshoOrderId, resellerNotes } = req.body;
-    const order = await Order.findById(req.params.id);
+    const order = await prisma.order.findUnique({ where: { id: req.params.id } });
 
     if (order) {
-      if (status !== undefined) order.orderStatus = status;
-      if (paymentStatus !== undefined) order.paymentStatus = paymentStatus;
-      if (courier !== undefined) order.courier = courier;
-      if (trackingId !== undefined) order.trackingId = trackingId;
-      if (meeshoOrderId !== undefined) order.meeshoOrderId = meeshoOrderId;
-      if (resellerNotes !== undefined) order.resellerNotes = resellerNotes;
-      
+      const data = {};
+      if (status !== undefined) data.orderStatus = status;
+      if (paymentStatus !== undefined) data.paymentStatus = paymentStatus;
+      if (courier !== undefined) data.courier = courier;
+      if (trackingId !== undefined) data.trackingId = trackingId;
+      if (meeshoOrderId !== undefined) data.meeshoOrderId = meeshoOrderId;
+      if (resellerNotes !== undefined) data.resellerNotes = resellerNotes;
+
       if (status === 'Delivered') {
-        order.isDelivered = true;
-        order.deliveredAt = Date.now();
+        data.isDelivered = true;
+        data.deliveredAt = new Date();
       }
-      const updatedOrder = await order.save();
-      
-      // Populate product details back to keep frontend state consistent
-      const populated = await Order.findById(updatedOrder._id)
-        .populate('userId', 'name email')
-        .populate('products.product');
-        
+
+      const updatedOrder = await prisma.order.update({
+        where: { id: order.id },
+        data,
+        include: {
+          user: { select: { id: true, name: true, email: true } },
+        },
+      });
+
+      const populated = await hydrateOrders(updatedOrder, { includeUser: true });
       res.json(populated);
     } else {
       res.status(404).json({ message: 'Order not found' });
@@ -159,14 +222,14 @@ const updateOrderStatus = async (req, res) => {
 const updateMyOrderAddress = async (req, res) => {
   try {
     const { name, street, city, state, zipCode, country, phone } = req.body;
-    const order = await Order.findById(req.params.id);
+    const order = await prisma.order.findUnique({ where: { id: req.params.id } });
 
     if (!order) {
       return res.status(404).json({ message: 'Order not found' });
     }
 
     // Verify ownership
-    if (order.userId.toString() !== req.user._id.toString()) {
+    if (order.userId.toString() !== req.user.id.toString()) {
       return res.status(403).json({ message: 'Not authorized to update this order' });
     }
 
@@ -175,27 +238,37 @@ const updateMyOrderAddress = async (req, res) => {
       return res.status(400).json({ message: 'Cannot change shipping details for delivered or cancelled orders' });
     }
 
-    // Update shipping address fields
-    order.shippingAddress = {
-      name: name || order.shippingAddress.name,
-      street: street || order.shippingAddress.street,
-      city: city || order.shippingAddress.city,
-      state: state || order.shippingAddress.state,
-      zipCode: zipCode || order.shippingAddress.zipCode,
-      country: country || order.shippingAddress.country,
-      phone: phone || order.shippingAddress.phone,
+    const currentAddr = order.shippingAddress || {};
+    const updatedShippingAddress = {
+      name: name || currentAddr.name,
+      street: street || currentAddr.street,
+      city: city || currentAddr.city,
+      state: state || currentAddr.state,
+      zipCode: zipCode || currentAddr.zipCode,
+      country: country || currentAddr.country,
+      phone: phone || currentAddr.phone,
     };
 
-    const updatedOrder = await order.save();
-    
-    const populated = await Order.findById(updatedOrder._id)
-      .populate('userId', 'name email')
-      .populate('products.product');
+    const updatedOrder = await prisma.order.update({
+      where: { id: order.id },
+      data: { shippingAddress: updatedShippingAddress },
+      include: {
+        user: { select: { id: true, name: true, email: true } },
+      },
+    });
 
+    const populated = await hydrateOrders(updatedOrder, { includeUser: true });
     res.json(populated);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
 };
 
-module.exports = { createOrder, getOrderById, getMyOrders, getAllOrders, updateOrderStatus, updateMyOrderAddress };
+module.exports = {
+  createOrder,
+  getOrderById,
+  getMyOrders,
+  getAllOrders,
+  updateOrderStatus,
+  updateMyOrderAddress,
+};

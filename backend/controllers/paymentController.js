@@ -1,9 +1,7 @@
 const Razorpay = require('razorpay');
 const crypto = require('crypto');
-const Order = require('../models/Order');
-const Product = require('../models/Product');
-const User = require('../models/User');
-const PendingPayment = require('../models/PendingPayment');
+const prisma = require('../config/prisma');
+const { computeProductDerivedFields } = require('./productController');
 
 // Lazy-initialize Razorpay instance (avoids crash if keys aren't configured yet)
 let _razorpayInstance = null;
@@ -20,6 +18,27 @@ const getRazorpayInstance = () => {
   return _razorpayInstance;
 };
 
+// Shared helper: hydrate products.product on an Order object (mimics Mongoose .populate('products.product'))
+const populateOrderProducts = async (order) => {
+  if (!order) return order;
+  const items = Array.isArray(order.products) ? order.products : [];
+  const productIds = [...new Set(items.map((i) => i.product).filter((id) => typeof id === 'string'))];
+  if (productIds.length === 0) return order;
+
+  const prods = await prisma.product.findMany({
+    where: { id: { in: productIds } },
+  });
+  const prodMap = new Map(prods.map((p) => [p.id, p]));
+
+  return {
+    ...order,
+    products: items.map((item) => ({
+      ...item,
+      product: prodMap.get(item.product) || item.product,
+    })),
+  };
+};
+
 // Shared helper: generate unique 8-digit order ID (same logic as orderController)
 const generateUniqueOrderId = async () => {
   let isUnique = false;
@@ -27,7 +46,7 @@ const generateUniqueOrderId = async () => {
   while (!isUnique) {
     const randNum = Math.floor(10000000 + Math.random() * 90000000);
     orderId = randNum.toString();
-    const existingOrder = await Order.findById(orderId);
+    const existingOrder = await prisma.order.findUnique({ where: { id: orderId } });
     if (!existingOrder) {
       isUnique = true;
     }
@@ -49,12 +68,12 @@ const validateAndCalculate = async (items) => {
 
   for (const item of items) {
     if (!item.product || !item.quantity || item.quantity < 1) {
-      const err = new Error(`Invalid item: product ID and quantity (>= 1) are required`);
+      const err = new Error('Invalid item: product ID and quantity (>= 1) are required');
       err.statusCode = 400;
       throw err;
     }
 
-    const product = await Product.findById(item.product);
+    const product = await prisma.product.findUnique({ where: { id: String(item.product) } });
     if (!product) {
       const err = new Error(`Product not found: ${item.product}`);
       err.statusCode = 404;
@@ -67,10 +86,11 @@ const validateAndCalculate = async (items) => {
       throw err;
     }
 
+    const variants = Array.isArray(product.variants) ? product.variants : [];
     // Validate variant stock if size/color specified
-    if (product.variants && product.variants.length > 0 && item.size && item.color) {
-      const variant = product.variants.find(
-        v => v.size === item.size && v.color === item.color
+    if (variants.length > 0 && item.size && item.color) {
+      const variant = variants.find(
+        (v) => v.size === item.size && v.color === item.color
       );
       if (!variant) {
         const err = new Error(`Variant not found: ${product.name} (${item.size}, ${item.color})`);
@@ -88,15 +108,15 @@ const validateAndCalculate = async (items) => {
       throw err;
     }
 
-    const itemPrice = product.pricing.finalPrice;
+    const itemPrice = product.pricing?.finalPrice ?? product.pricing?.basePrice ?? 0;
     subtotal += itemPrice * item.quantity;
 
     validatedItems.push({
-      product: product._id,
+      product: product.id,
       quantity: item.quantity,
       size: item.size || '',
       color: item.color || '',
-      price: itemPrice // DB price, not client-supplied
+      price: itemPrice, // DB price, not client-supplied
     });
   }
 
@@ -115,20 +135,34 @@ const calculateTotals = (subtotal) => {
 const decrementStock = async (validatedItems) => {
   for (const item of validatedItems) {
     try {
-      if (item.size && item.color) {
-        // Decrement specific variant stock
-        await Product.findOneAndUpdate(
-          { _id: item.product, 'variants.size': item.size, 'variants.color': item.color },
-          { $inc: { 'variants.$.stock': -item.quantity } }
-        );
-        // Trigger totalStock + inventoryStatus recalculation via save
-        const prod = await Product.findById(item.product);
-        if (prod) await prod.save();
+      const prod = await prisma.product.findUnique({ where: { id: String(item.product) } });
+      if (!prod) continue;
+
+      if (item.size && item.color && Array.isArray(prod.variants)) {
+        const updatedVariants = prod.variants.map((v) => {
+          if (v.size === item.size && v.color === item.color) {
+            return { ...v, stock: Math.max(0, (Number(v.stock) || 0) - item.quantity) };
+          }
+          return v;
+        });
+        const derived = computeProductDerivedFields(prod.pricing, updatedVariants);
+        await prisma.product.update({
+          where: { id: prod.id },
+          data: {
+            variants: updatedVariants,
+            totalStock: derived.totalStock,
+            inventoryStatus: derived.inventoryStatus,
+            salesCount: { increment: item.quantity },
+          },
+        });
+      } else {
+        await prisma.product.update({
+          where: { id: prod.id },
+          data: {
+            salesCount: { increment: item.quantity },
+          },
+        });
       }
-      // Always increment salesCount
-      await Product.findByIdAndUpdate(item.product, {
-        $inc: { salesCount: item.quantity }
-      });
     } catch (err) {
       console.error(`Failed to update stock/salesCount for product ${item.product}:`, err);
     }
@@ -146,7 +180,7 @@ const createRazorpayOrder = async (req, res) => {
     const { validatedItems, subtotal } = await validateAndCalculate(items);
     const { totalAmount } = calculateTotals(subtotal);
 
-    // Amount in paise for Razorpay (INR × 100)
+    // Amount in paise for Razorpay (INR x 100)
     const amountInPaise = Math.round(totalAmount * 100);
 
     // Create Razorpay order via SDK
@@ -155,22 +189,24 @@ const createRazorpayOrder = async (req, res) => {
       currency: 'INR',
       receipt: `redsee_${Date.now()}`,
       notes: {
-        userId: req.user._id.toString(),
-      }
+        userId: req.user.id.toString(),
+      },
     });
 
     // Store pending payment for verification later
-    await PendingPayment.create({
-      razorpayOrderId: razorpayOrder.id,
-      userId: req.user._id,
-      items: validatedItems.map(i => ({
-        product: i.product,
-        quantity: i.quantity,
-        size: i.size,
-        color: i.color
-      })),
-      shippingAddress,
-      calculatedAmount: totalAmount,
+    await prisma.pendingPayment.create({
+      data: {
+        razorpayOrderId: razorpayOrder.id,
+        userId: req.user.id,
+        items: validatedItems.map((i) => ({
+          product: i.product,
+          quantity: i.quantity,
+          size: i.size,
+          color: i.color,
+        })),
+        shippingAddress,
+        calculatedAmount: totalAmount,
+      },
     });
 
     // Return only public info to frontend — NEVER the secret
@@ -199,25 +235,29 @@ const verifyRazorpayPayment = async (req, res) => {
     }
 
     // 1. Look up the pending payment
-    const pendingPayment = await PendingPayment.findOne({ razorpayOrderId: razorpay_order_id });
+    const pendingPayment = await prisma.pendingPayment.findUnique({
+      where: { razorpayOrderId: razorpay_order_id },
+    });
     if (!pendingPayment) {
       return res.status(404).json({ message: 'Payment session not found or expired' });
     }
 
     // 2. Idempotency check — if already completed, return the existing order
     if (pendingPayment.status === 'completed' && pendingPayment.completedOrderId) {
-      const existingOrder = await Order.findById(pendingPayment.completedOrderId)
-        .populate('products.product');
+      const existingOrder = await prisma.order.findUnique({
+        where: { id: pendingPayment.completedOrderId },
+      });
       if (existingOrder) {
+        const populatedExisting = await populateOrderProducts(existingOrder);
         return res.status(200).json({
           message: 'Payment already verified',
-          order: existingOrder
+          order: populatedExisting,
         });
       }
     }
 
     // 3. Verify ownership
-    if (pendingPayment.userId.toString() !== req.user._id.toString()) {
+    if (pendingPayment.userId.toString() !== req.user.id.toString()) {
       return res.status(403).json({ message: 'Not authorized for this payment' });
     }
 
@@ -233,53 +273,62 @@ const verifyRazorpayPayment = async (req, res) => {
     }
 
     // 5. Re-validate stock before finalizing (another user could have bought in between)
+    const pendingItems = Array.isArray(pendingPayment.items) ? pendingPayment.items : [];
     try {
-      await validateAndCalculate(pendingPayment.items);
+      await validateAndCalculate(pendingItems);
     } catch (stockErr) {
-      return res.status(400).json({ message: `Stock validation failed after payment: ${stockErr.message}. Please contact support for a refund.` });
+      return res.status(400).json({
+        message: `Stock validation failed after payment: ${stockErr.message}. Please contact support for a refund.`,
+      });
     }
 
     // 6. Create the RedSee order
     const orderId = await generateUniqueOrderId();
 
     // Rebuild validated items with DB prices
-    const { validatedItems, subtotal } = await validateAndCalculate(pendingPayment.items);
+    const { validatedItems, subtotal } = await validateAndCalculate(pendingItems);
     const { totalAmount } = calculateTotals(subtotal);
 
-    const order = new Order({
-      _id: orderId,
-      userId: req.user._id,
-      products: validatedItems,
-      shippingAddress: pendingPayment.shippingAddress,
-      paymentMethod: 'Razorpay',
-      totalAmount,
-      paymentStatus: 'Completed',
-      orderStatus: 'Confirmed',
-      razorpayOrderId: razorpay_order_id,
-      razorpayPaymentId: razorpay_payment_id,
-      razorpaySignature: razorpay_signature,
+    const createdOrder = await prisma.order.create({
+      data: {
+        id: orderId,
+        userId: req.user.id,
+        products: validatedItems,
+        shippingAddress: pendingPayment.shippingAddress,
+        paymentMethod: 'Razorpay',
+        totalAmount,
+        paymentStatus: 'Completed',
+        orderStatus: 'Confirmed',
+        razorpayOrderId: razorpay_order_id,
+        razorpayPaymentId: razorpay_payment_id,
+        razorpaySignature: razorpay_signature,
+      },
     });
-
-    const createdOrder = await order.save();
 
     // 7. Decrement stock and increment salesCount
     await decrementStock(validatedItems);
 
     // 8. Clear user's server-side cart
     try {
-      await User.findByIdAndUpdate(req.user._id, { $set: { cart: [] } });
+      await prisma.user.update({
+        where: { id: req.user.id },
+        data: { cart: [] },
+      });
     } catch (cartErr) {
       console.error('Failed to clear server cart:', cartErr);
     }
 
     // 9. Mark pending payment as completed (idempotency)
-    pendingPayment.status = 'completed';
-    pendingPayment.completedOrderId = orderId;
-    await pendingPayment.save();
+    await prisma.pendingPayment.update({
+      where: { id: pendingPayment.id },
+      data: {
+        status: 'completed',
+        completedOrderId: orderId,
+      },
+    });
 
     // 10. Return populated order
-    const populatedOrder = await Order.findById(createdOrder._id)
-      .populate('products.product');
+    const populatedOrder = await populateOrderProducts(createdOrder);
 
     res.status(201).json({
       message: 'Payment verified and order created successfully',
@@ -335,7 +384,9 @@ const handleWebhook = async (req, res) => {
       const razorpayPaymentId = paymentEntity.id;
 
       // Check if order already created (idempotent)
-      const pendingPayment = await PendingPayment.findOne({ razorpayOrderId });
+      const pendingPayment = await prisma.pendingPayment.findUnique({
+        where: { razorpayOrderId },
+      });
       if (!pendingPayment || pendingPayment.status === 'completed') {
         // Already processed or not found — acknowledge webhook
         return res.status(200).json({ status: 'ok' });
@@ -343,36 +394,45 @@ const handleWebhook = async (req, res) => {
 
       // If still pending, the frontend verification may have failed.
       // Create the order from the webhook as a safety net.
-      const { validatedItems, subtotal } = await validateAndCalculate(pendingPayment.items);
+      const pendingItems = Array.isArray(pendingPayment.items) ? pendingPayment.items : [];
+      const { validatedItems, subtotal } = await validateAndCalculate(pendingItems);
       const { totalAmount } = calculateTotals(subtotal);
       const orderId = await generateUniqueOrderId();
 
-      const order = new Order({
-        _id: orderId,
-        userId: pendingPayment.userId,
-        products: validatedItems,
-        shippingAddress: pendingPayment.shippingAddress,
-        paymentMethod: 'Razorpay',
-        totalAmount,
-        paymentStatus: 'Completed',
-        orderStatus: 'Confirmed',
-        razorpayOrderId,
-        razorpayPaymentId,
+      await prisma.order.create({
+        data: {
+          id: orderId,
+          userId: pendingPayment.userId,
+          products: validatedItems,
+          shippingAddress: pendingPayment.shippingAddress,
+          paymentMethod: 'Razorpay',
+          totalAmount,
+          paymentStatus: 'Completed',
+          orderStatus: 'Confirmed',
+          razorpayOrderId,
+          razorpayPaymentId,
+        },
       });
 
-      await order.save();
       await decrementStock(validatedItems);
 
       // Clear user cart
       try {
-        await User.findByIdAndUpdate(pendingPayment.userId, { $set: { cart: [] } });
+        await prisma.user.update({
+          where: { id: pendingPayment.userId },
+          data: { cart: [] },
+        });
       } catch (cartErr) {
         console.error('Webhook: Failed to clear user cart:', cartErr);
       }
 
-      pendingPayment.status = 'completed';
-      pendingPayment.completedOrderId = orderId;
-      await pendingPayment.save();
+      await prisma.pendingPayment.update({
+        where: { id: pendingPayment.id },
+        data: {
+          status: 'completed',
+          completedOrderId: orderId,
+        },
+      });
 
       console.log(`Webhook: Order ${orderId} created from payment.captured event`);
     }
@@ -395,4 +455,5 @@ module.exports = {
   calculateTotals,
   decrementStock,
   generateUniqueOrderId,
+  populateOrderProducts,
 };

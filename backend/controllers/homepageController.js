@@ -1,22 +1,40 @@
-const Product = require('../models/Product');
-const Banner = require('../models/Banner');
-const Category = require('../models/Category');
-const Lookbook = require('../models/Lookbook');
+const prisma = require('../config/prisma');
 
-// @desc    Get aggregated homepage data
-// @route   GET /api/homepage
-// @access  Public
+const publicProductSelect = {
+  id: true,
+  name: true,
+  slug: true,
+  description: true,
+  category: true,
+  section: true,
+  navbarCategory: true,
+  bannerId: true,
+  brand: true,
+  clicks: true,
+  salesCount: true,
+  totalStock: true,
+  pricing: true,
+  variants: true,
+  images: true,
+  tags: true,
+  inventoryStatus: true,
+  featured: true,
+  published: true,
+  createdBy: true,
+  createdAt: true,
+  updatedAt: true,
+};
+
 const getHomepageData = async (req, res) => {
   try {
     const now = new Date();
     const sectionParam = req.query.section || 'Men';
 
-    const productFilter = {
+    const productWhere = {
       published: true,
-      section: { $regex: `^${sectionParam}$`, $options: 'i' }
+      section: { equals: sectionParam, mode: 'insensitive' }
     };
 
-    // Run all database queries concurrently for maximum performance
     const [
       banners,
       justDropped,
@@ -26,30 +44,36 @@ const getHomepageData = async (req, res) => {
       womensProducts,
       accessoriesProducts,
       limitedDrops,
-      offersForYou,
-      newArrivals,
+      sectionPublished,
       categories,
       lookbook
     ] = await Promise.all([
-      Banner.find({
-        isActive: true,
-        $and: [
-          { $or: [{ startDate: null }, { startDate: { $lte: now } }] },
-          { $or: [{ endDate: null }, { endDate: { $gte: now } }] }
-        ]
-      }).sort({ order: 1 }),
-      Product.find(productFilter).sort({ createdAt: -1 }).limit(8),
-      Product.find(productFilter).sort({ clicks: -1 }).limit(8),
-      Product.find(productFilter).sort({ salesCount: -1 }).limit(8),
-      Product.find({ published: true, section: 'Men' }).sort({ createdAt: -1 }).limit(8),
-      Product.find({ published: true, section: 'Women' }).sort({ createdAt: -1 }).limit(8),
-      Product.find({ published: true, section: 'Accessories' }).sort({ createdAt: -1 }).limit(8),
-      Product.find({ ...productFilter, totalStock: { $gt: 0 } }).sort({ totalStock: 1 }).limit(8),
-      Product.find({ ...productFilter, 'pricing.discountPercentage': { $gt: 0 } }).sort({ 'pricing.discountPercentage': -1 }).limit(8),
-      Product.find(productFilter).sort({ createdAt: -1 }).limit(8),
-      Category.find({ isActive: true }).sort({ order: 1 }),
-      Lookbook.find({ isActive: true }).sort({ order: 1 })
+      prisma.banner.findMany({
+        where: {
+          isActive: true,
+          AND: [
+            { OR: [{ startDate: null }, { startDate: { lte: now } }] },
+            { OR: [{ endDate: null }, { endDate: { gte: now } }] }
+          ]
+        },
+        orderBy: { order: 'asc' }
+      }),
+      prisma.product.findMany({ where: productWhere, select: publicProductSelect, orderBy: { createdAt: 'desc' }, take: 8 }),
+      prisma.product.findMany({ where: productWhere, select: publicProductSelect, orderBy: { clicks: 'desc' }, take: 8 }),
+      prisma.product.findMany({ where: productWhere, select: publicProductSelect, orderBy: { salesCount: 'desc' }, take: 8 }),
+      prisma.product.findMany({ where: { published: true, section: 'Men' }, select: publicProductSelect, orderBy: { createdAt: 'desc' }, take: 8 }),
+      prisma.product.findMany({ where: { published: true, section: 'Women' }, select: publicProductSelect, orderBy: { createdAt: 'desc' }, take: 8 }),
+      prisma.product.findMany({ where: { published: true, section: 'Accessories' }, select: publicProductSelect, orderBy: { createdAt: 'desc' }, take: 8 }),
+      prisma.product.findMany({ where: { ...productWhere, totalStock: { gt: 0 } }, select: publicProductSelect, orderBy: { totalStock: 'asc' }, take: 8 }),
+      prisma.product.findMany({ where: productWhere, select: publicProductSelect, orderBy: { createdAt: 'desc' }, take: 50 }),
+      prisma.category.findMany({ where: { isActive: true }, orderBy: { order: 'asc' } }),
+      prisma.lookbook.findMany({ where: { isActive: true }, orderBy: { order: 'asc' } })
     ]);
+
+    const offersForYou = sectionPublished
+      .filter((p) => (p.pricing?.discountPercentage || 0) > 0)
+      .sort((a, b) => (b.pricing?.discountPercentage || 0) - (a.pricing?.discountPercentage || 0))
+      .slice(0, 8);
 
     res.json({
       banners,
@@ -61,7 +85,7 @@ const getHomepageData = async (req, res) => {
       accessoriesCollection: accessoriesProducts,
       limitedDrops,
       offersForYou,
-      newArrivals,
+      newArrivals: justDropped,
       categories,
       lookbook
     });

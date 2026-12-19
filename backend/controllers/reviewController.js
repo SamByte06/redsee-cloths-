@@ -1,6 +1,4 @@
-const Review = require('../models/Review');
-const Order = require('../models/Order');
-const Product = require('../models/Product');
+const prisma = require('../config/prisma');
 
 // Helper to check if a socket trigger is active and notify
 const emitRealTimeUpdate = (req, roomId, event, data) => {
@@ -10,53 +8,83 @@ const emitRealTimeUpdate = (req, roomId, event, data) => {
   }
 };
 
+// Shared helper to toggle a boolean flag on a review and emit Socket.IO update
+const toggleReviewFlag = async (req, res, field, errorLabel) => {
+  try {
+    const review = await prisma.review.findUnique({ where: { id: req.params.id } });
+    if (!review) {
+      return res.status(404).json({ message: 'Review not found' });
+    }
+
+    const updatedReview = await prisma.review.update({
+      where: { id: review.id },
+      data: { [field]: !review[field] },
+    });
+
+    emitRealTimeUpdate(req, `product_${review.productId}`, 'review_updated', updatedReview);
+    emitRealTimeUpdate(req, 'admin_reviews', 'review_updated', updatedReview);
+
+    res.json(updatedReview);
+  } catch (error) {
+    res.status(500).json({ message: errorLabel, error: error.message });
+  }
+};
+
 // @desc    Create a new product review
 // @route   POST /api/products/:id/reviews
 // @access  Private (Verified Purchase Only)
 const createReview = async (req, res) => {
   const { rating, reviewTitle, reviewDescription, reviewImages, reviewVideos } = req.body;
   const productId = req.params.id;
-  const userId = req.user._id;
+  const userId = req.user.id;
 
   try {
     // 1. Verify that product exists
-    const product = await Product.findById(productId);
+    const product = await prisma.product.findUnique({ where: { id: productId } });
     if (!product) {
       return res.status(404).json({ message: 'Product not found' });
     }
 
     // 2. Verify that the user has a delivered order for this product
-    const order = await Order.findOne({
-      userId,
-      orderStatus: 'Delivered',
-      'products.product': productId
+    const deliveredOrders = await prisma.order.findMany({
+      where: {
+        userId,
+        orderStatus: 'Delivered',
+      },
     });
+    const order = deliveredOrders.find(
+      (o) => Array.isArray(o.products) && o.products.some((p) => String(p.product) === productId)
+    );
 
     if (!order) {
-      return res.status(403).json({ 
-        message: 'Only verified buyers who have received this product can submit a review.' 
+      return res.status(403).json({
+        message: 'Only verified buyers who have received this product can submit a review.',
       });
     }
 
     // 3. Check if user already reviewed this order/product combination
-    const existingReview = await Review.findOne({ userId, productId, orderId: order._id });
+    const existingReview = await prisma.review.findFirst({
+      where: { userId, productId, orderId: order.id },
+    });
     if (existingReview) {
       return res.status(400).json({ message: 'You have already reviewed this product for this order.' });
     }
 
     // 4. Create review
-    const review = await Review.create({
-      productId,
-      userId,
-      orderId: order._id,
-      userName: req.user.name,
-      userProfileImage: req.user.avatar || '',
-      rating: Number(rating),
-      reviewTitle,
-      reviewDescription,
-      reviewImages: reviewImages || [],
-      reviewVideos: reviewVideos || [],
-      isVerifiedPurchase: true
+    const review = await prisma.review.create({
+      data: {
+        productId,
+        userId,
+        orderId: order.id,
+        userName: req.user.name,
+        userProfileImage: req.user.avatar || '',
+        rating: Number(rating),
+        reviewTitle,
+        reviewDescription,
+        reviewImages: reviewImages || [],
+        reviewVideos: reviewVideos || [],
+        isVerifiedPurchase: true,
+      },
     });
 
     // Notify real-time connections watching this product reviews room
@@ -77,8 +105,10 @@ const getProductReviews = async (req, res) => {
 
   try {
     // Fetch only unhidden reviews
-    const reviews = await Review.find({ productId, isHidden: false })
-      .sort({ isPinned: -1, createdAt: -1 });
+    const reviews = await prisma.review.findMany({
+      where: { productId, isHidden: false },
+      orderBy: [{ isPinned: 'desc' }, { createdAt: 'desc' }],
+    });
 
     // Calculate rating aggregates
     const totalReviews = reviews.length;
@@ -88,7 +118,7 @@ const getProductReviews = async (req, res) => {
 
     // Breakdown rating counts
     const ratingBreakdown = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
-    reviews.forEach(r => {
+    reviews.forEach((r) => {
       const rate = Math.round(r.rating);
       if (ratingBreakdown[rate] !== undefined) {
         ratingBreakdown[rate]++;
@@ -100,8 +130,8 @@ const getProductReviews = async (req, res) => {
       stats: {
         totalReviews,
         averageRating,
-        ratingBreakdown
-      }
+        ratingBreakdown,
+      },
     });
   } catch (error) {
     res.status(500).json({ message: 'Failed to fetch reviews', error: error.message });
@@ -113,11 +143,20 @@ const getProductReviews = async (req, res) => {
 // @access  Private
 const getUserReviews = async (req, res) => {
   try {
-    const reviews = await Review.find({ userId: req.user._id })
-      .populate('productId', 'name images pricing')
-      .sort({ createdAt: -1 });
+    const reviews = await prisma.review.findMany({
+      where: { userId: req.user.id },
+      include: {
+        product: { select: { id: true, name: true, images: true, pricing: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
 
-    res.json(reviews);
+    const formatted = reviews.map(({ product, ...rest }) => ({
+      ...rest,
+      productId: product || rest.productId,
+    }));
+
+    res.json(formatted);
   } catch (error) {
     res.status(500).json({ message: 'Failed to fetch your reviews', error: error.message });
   }
@@ -129,27 +168,35 @@ const getUserReviews = async (req, res) => {
 const getAllReviewsAdmin = async (req, res) => {
   try {
     const { rating, verified, hidden, search, productId } = req.query;
-    
-    let query = {};
 
-    if (rating) query.rating = Number(rating);
-    if (verified) query.isVerifiedPurchase = verified === 'true';
-    if (hidden) query.isHidden = hidden === 'true';
-    if (productId) query.productId = productId;
+    const where = {};
+    if (rating) where.rating = Number(rating);
+    if (verified) where.isVerifiedPurchase = verified === 'true';
+    if (hidden) where.isHidden = hidden === 'true';
+    if (productId) where.productId = productId;
 
     if (search) {
-      query.$or = [
-        { userName: { $regex: search, $options: 'i' } },
-        { reviewTitle: { $regex: search, $options: 'i' } },
-        { reviewDescription: { $regex: search, $options: 'i' } }
+      where.OR = [
+        { userName: { contains: search, mode: 'insensitive' } },
+        { reviewTitle: { contains: search, mode: 'insensitive' } },
+        { reviewDescription: { contains: search, mode: 'insensitive' } },
       ];
     }
 
-    const reviews = await Review.find(query)
-      .populate('productId', 'name images pricing')
-      .sort({ createdAt: -1 });
+    const reviews = await prisma.review.findMany({
+      where,
+      include: {
+        product: { select: { id: true, name: true, images: true, pricing: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
 
-    res.json(reviews);
+    const formatted = reviews.map(({ product, ...rest }) => ({
+      ...rest,
+      productId: product || rest.productId,
+    }));
+
+    res.json(formatted);
   } catch (error) {
     res.status(500).json({ message: 'Failed to fetch admin reviews', error: error.message });
   }
@@ -163,20 +210,22 @@ const replyToReview = async (req, res) => {
   const reviewId = req.params.id;
 
   try {
-    const review = await Review.findById(reviewId);
+    const review = await prisma.review.findUnique({ where: { id: reviewId } });
     if (!review) {
       return res.status(404).json({ message: 'Review not found' });
     }
 
-    review.adminReply = {
-      message,
-      repliedAt: new Date(),
-      repliedBy: req.user._id
-    };
+    const updatedReview = await prisma.review.update({
+      where: { id: reviewId },
+      data: {
+        adminReply: {
+          message,
+          repliedAt: new Date().toISOString(),
+          repliedBy: req.user.id,
+        },
+      },
+    });
 
-    const updatedReview = await review.save();
-    
-    // Notify frontend real-time connections
     emitRealTimeUpdate(req, `product_${review.productId}`, 'review_updated', updatedReview);
     emitRealTimeUpdate(req, 'admin_reviews', 'review_updated', updatedReview);
 
@@ -186,105 +235,29 @@ const replyToReview = async (req, res) => {
   }
 };
 
-// @desc    Toggle review visibility (hide/unhide)
-// @route   PUT /api/admin/reviews/:id/toggle-hide
-// @access  Private (Staff only)
-const toggleHideReview = async (req, res) => {
-  try {
-    const review = await Review.findById(req.params.id);
-    if (!review) {
-      return res.status(404).json({ message: 'Review not found' });
-    }
+const toggleHideReview = (req, res) =>
+  toggleReviewFlag(req, res, 'isHidden', 'Failed to toggle review visibility');
 
-    review.isHidden = !review.isHidden;
-    const updatedReview = await review.save();
+const toggleFeatureReview = (req, res) =>
+  toggleReviewFlag(req, res, 'isFeatured', 'Failed to toggle featured status');
 
-    emitRealTimeUpdate(req, `product_${review.productId}`, 'review_updated', updatedReview);
-    emitRealTimeUpdate(req, 'admin_reviews', 'review_updated', updatedReview);
+const togglePinReview = (req, res) =>
+  toggleReviewFlag(req, res, 'isPinned', 'Failed to toggle pinned status');
 
-    res.json(updatedReview);
-  } catch (error) {
-    res.status(500).json({ message: 'Failed to toggle review visibility', error: error.message });
-  }
-};
-
-// @desc    Toggle feature review
-// @route   PUT /api/admin/reviews/:id/toggle-feature
-// @access  Private (Staff only)
-const toggleFeatureReview = async (req, res) => {
-  try {
-    const review = await Review.findById(req.params.id);
-    if (!review) {
-      return res.status(404).json({ message: 'Review not found' });
-    }
-
-    review.isFeatured = !review.isFeatured;
-    const updatedReview = await review.save();
-
-    emitRealTimeUpdate(req, `product_${review.productId}`, 'review_updated', updatedReview);
-    emitRealTimeUpdate(req, 'admin_reviews', 'review_updated', updatedReview);
-
-    res.json(updatedReview);
-  } catch (error) {
-    res.status(500).json({ message: 'Failed to toggle featured status', error: error.message });
-  }
-};
-
-// @desc    Toggle pin review
-// @route   PUT /api/admin/reviews/:id/toggle-pin
-// @access  Private (Staff only)
-const togglePinReview = async (req, res) => {
-  try {
-    const review = await Review.findById(req.params.id);
-    if (!review) {
-      return res.status(404).json({ message: 'Review not found' });
-    }
-
-    review.isPinned = !review.isPinned;
-    const updatedReview = await review.save();
-
-    emitRealTimeUpdate(req, `product_${review.productId}`, 'review_updated', updatedReview);
-    emitRealTimeUpdate(req, 'admin_reviews', 'review_updated', updatedReview);
-
-    res.json(updatedReview);
-  } catch (error) {
-    res.status(500).json({ message: 'Failed to toggle pinned status', error: error.message });
-  }
-};
-
-// @desc    Resolve review feedback
-// @route   PUT /api/admin/reviews/:id/resolve
-// @access  Private (Staff only)
-const resolveReview = async (req, res) => {
-  try {
-    const review = await Review.findById(req.params.id);
-    if (!review) {
-      return res.status(404).json({ message: 'Review not found' });
-    }
-
-    review.isResolved = !review.isResolved;
-    const updatedReview = await review.save();
-
-    emitRealTimeUpdate(req, `product_${review.productId}`, 'review_updated', updatedReview);
-    emitRealTimeUpdate(req, 'admin_reviews', 'review_updated', updatedReview);
-
-    res.json(updatedReview);
-  } catch (error) {
-    res.status(500).json({ message: 'Failed to mark review resolved', error: error.message });
-  }
-};
+const resolveReview = (req, res) =>
+  toggleReviewFlag(req, res, 'isResolved', 'Failed to mark review resolved');
 
 // @desc    Delete a review
 // @route   DELETE /api/admin/reviews/:id
 // @access  Private (Staff only)
 const deleteReview = async (req, res) => {
   try {
-    const review = await Review.findById(req.params.id);
+    const review = await prisma.review.findUnique({ where: { id: req.params.id } });
     if (!review) {
       return res.status(404).json({ message: 'Review not found' });
     }
 
-    await review.deleteOne();
+    await prisma.review.delete({ where: { id: review.id } });
 
     emitRealTimeUpdate(req, `product_${review.productId}`, 'review_deleted', req.params.id);
     emitRealTimeUpdate(req, 'admin_reviews', 'review_deleted', req.params.id);
@@ -305,5 +278,5 @@ module.exports = {
   toggleFeatureReview,
   togglePinReview,
   resolveReview,
-  deleteReview
+  deleteReview,
 };

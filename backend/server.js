@@ -1,8 +1,8 @@
 const express = require('express');
-const mongoose = require('mongoose');
 const cors = require('cors');
 const dotenv = require('dotenv');
 const morgan = require('morgan');
+const prisma = require('./config/prisma');
 
 dotenv.config();
 
@@ -18,25 +18,21 @@ app.use(express.json());
 app.use(cookieParser());
 app.use(morgan('dev'));
 
-// Vercel Serverless Connection Cache
-let cachedDb = null;
+// PostgreSQL / Prisma Connection Cache
+let dbConnected = false;
 let seedPromise = null;
 const connectDB = async () => {
-    if (cachedDb && mongoose.connection.readyState === 1) {
-        if (seedPromise) await seedPromise;
-        return cachedDb;
+    if (!dbConnected) {
+        await prisma.$connect();
+        dbConnected = true;
+        console.log('PostgreSQL Connected (Prisma)');
     }
-    const uri = process.env.MONGO_URI || 'mongodb://localhost:27017/redsee';
-    cachedDb = await mongoose.connect(uri, {
-        serverSelectionTimeoutMS: 5000,
-    });
-    console.log('MongoDB Connected (Serverless)');
     if (!seedPromise) {
         const seedAdmin = require('./utils/seedAdmin');
         seedPromise = seedAdmin().catch((err) => console.error('Seed warning:', err.message));
     }
     await seedPromise;
-    return cachedDb;
+    return prisma;
 };
 
 // Middleware to ensure DB connection before handling routes
@@ -45,7 +41,7 @@ app.use(async (req, res, next) => {
         await connectDB();
         next();
     } catch (err) {
-        console.error('MongoDB connection error:', err);
+        console.error('PostgreSQL connection error:', err);
         res.status(500).json({ message: 'Database Connection Failed', error: err.message });
     }
 });
@@ -66,7 +62,7 @@ const ticketRoutes = require('./routes/ticketRoutes');
 const paymentRoutes = require('./routes/paymentRoutes');
 
 app.use('/api/products', productRoutes);
-app.use('/api/users', userRoutes); // keep for backward compat
+app.use('/api/users', userRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/auth', authRoutes);
@@ -80,7 +76,7 @@ app.use('/api/tickets', ticketRoutes);
 app.use('/api/payment', paymentRoutes);
 
 app.get('/', (req, res) => {
-    res.send('Redsee API is running');
+    res.send('Redsee API is running (PostgreSQL)');
 });
 
 // Error Handling Middleware
@@ -94,7 +90,7 @@ app.use((err, req, res, next) => {
 
 const PORT = process.env.PORT || 5000;
 
-// Socket.IO Wrap for local server execution
+// Socket.IO Wrap for local / non-serverless server execution
 const http = require('http');
 const { Server } = require('socket.io');
 
@@ -113,15 +109,13 @@ app.set('socketio', io);
 
 io.on('connection', (socket) => {
   console.log('Socket user connected:', socket.id);
-  
+
   socket.on('join_room', (roomId) => {
     socket.join(roomId);
-    console.log(`Socket joined room: ${roomId}`);
   });
 
   socket.on('leave_room', (roomId) => {
     socket.leave(roomId);
-    console.log(`Socket left room: ${roomId}`);
   });
 
   socket.on('disconnect', () => {
@@ -129,8 +123,8 @@ io.on('connection', (socket) => {
   });
 });
 
-// Vercel Serverless Functions export the app; Render and local dev listen on PORT
-if (!process.env.VERCEL) {
+// Serverless Functions (Vercel / AWS Lambda) export the app; Render & local dev listen on PORT
+if (!process.env.VERCEL && !process.env.AWS_LAMBDA_FUNCTION_NAME) {
     server.listen(PORT, () => console.log(`Server running on port ${PORT}`));
 }
 

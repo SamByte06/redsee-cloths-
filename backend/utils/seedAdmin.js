@@ -1,4 +1,4 @@
-const User = require('../models/User');
+const prisma = require('../config/prisma');
 const bcrypt = require('bcryptjs');
 
 const seedAdmin = async () => {
@@ -6,62 +6,78 @@ const seedAdmin = async () => {
         const adminEmail = 'sudhanshu@redsee.com';
 
         // Remove all other existing Super Admin accounts
-        const removed = await User.deleteMany({ role: 'admin', email: { $ne: adminEmail } });
-        if (removed.deletedCount > 0) {
-            console.log(`Removed ${removed.deletedCount} existing Super Admin account(s).`);
+        const removed = await prisma.user.deleteMany({
+            where: {
+                role: 'admin',
+                email: { not: adminEmail }
+            }
+        });
+        if (removed.count > 0) {
+            console.log(`Removed ${removed.count} existing Super Admin account(s).`);
         }
 
         const salt = await bcrypt.genSalt(10);
         const hashedPassword = await bcrypt.hash('12345678', salt);
 
-        const existingAdmin = await User.findOne({ email: adminEmail });
+        const existingAdmin = await prisma.user.findUnique({ where: { email: adminEmail } });
         if (!existingAdmin) {
-            await User.create({
-                name: 'Sudhanshu Admin',
-                email: adminEmail,
-                password: hashedPassword,
-                role: 'admin',
-                hasPassword: true,
-                isVerified: true
+            await prisma.user.create({
+                data: {
+                    name: 'Sudhanshu Admin',
+                    email: adminEmail,
+                    password: hashedPassword,
+                    role: 'admin',
+                    hasPassword: true,
+                    isVerified: true
+                }
             });
             console.log('Super Admin account (sudhanshu@redsee.com) seeded successfully.');
         } else {
-            existingAdmin.name = existingAdmin.name || 'Sudhanshu Admin';
-            existingAdmin.password = hashedPassword;
-            existingAdmin.role = 'admin';
-            existingAdmin.hasPassword = true;
-            existingAdmin.isVerified = true;
-            await existingAdmin.save();
+            await prisma.user.update({
+                where: { email: adminEmail },
+                data: {
+                    name: existingAdmin.name || 'Sudhanshu Admin',
+                    password: hashedPassword,
+                    role: 'admin',
+                    hasPassword: true,
+                    isVerified: true
+                }
+            });
             console.log('Super Admin account (sudhanshu@redsee.com) updated successfully.');
         }
 
         const coadminEmail = 'sudhanshu4coadmin9@redsee.com';
-        const existingCoadmin = await User.findOne({ email: coadminEmail });
+        const existingCoadmin = await prisma.user.findUnique({ where: { email: coadminEmail } });
+        const fullCoadminPerms = [
+            'manage_products', 'manage_orders', 'manage_support',
+            'manage_categories', 'manage_banners', 'manage_events',
+            'manage_discounts', 'manage_inventory', 'manage_studio'
+        ];
 
         if (!existingCoadmin) {
-            const salt = await bcrypt.genSalt(10);
-            const hashedPassword = await bcrypt.hash('6Yele9Password#', salt);
-            
-            await User.create({
-                name: 'Sudhanshu Staff',
-                email: coadminEmail,
-                password: hashedPassword,
-                role: 'coadmin',
-                hasPassword: true,
-                isVerified: true,
-                permissions: ['manage_products', 'manage_orders', 'manage_support', 'manage_categories', 'manage_banners', 'manage_events', 'manage_discounts', 'manage_inventory', 'manage_studio']
+            const coadminPassword = await bcrypt.hash('6Yele9Password#', salt);
+            await prisma.user.create({
+                data: {
+                    name: 'Sudhanshu Staff',
+                    email: coadminEmail,
+                    password: coadminPassword,
+                    role: 'coadmin',
+                    hasPassword: true,
+                    isVerified: true,
+                    permissions: fullCoadminPerms
+                }
             });
             console.log('Initial Coadmin account seeded successfully.');
-        } else {
-            if (!existingCoadmin.permissions.includes('manage_studio')) {
-                existingCoadmin.permissions.push('manage_studio');
-                await existingCoadmin.save();
-                console.log('Updated existing co-admin permissions with manage_studio.');
-            }
+        } else if (!existingCoadmin.permissions.includes('manage_studio')) {
+            await prisma.user.update({
+                where: { email: coadminEmail },
+                data: {
+                    permissions: [...existingCoadmin.permissions, 'manage_studio']
+                }
+            });
         }
 
         // Seed default categories
-        const Category = require('../models/Category');
         const defaultCategories = [
             { name: 'Oversized', slug: 'oversized', imageUrl: '/overts.png', order: 1, isActive: true },
             { name: 'Hoodies', slug: 'hoodies', imageUrl: '/hoodie.png', order: 2, isActive: true },
@@ -73,9 +89,11 @@ const seedAdmin = async () => {
 
         for (const cat of defaultCategories) {
             try {
-                const exists = await Category.findOne({ $or: [{ slug: cat.slug }, { name: cat.name }] });
+                const exists = await prisma.category.findFirst({
+                    where: { OR: [{ slug: cat.slug }, { name: cat.name }] }
+                });
                 if (!exists) {
-                    await Category.create(cat);
+                    await prisma.category.create({ data: cat });
                     console.log(`Seeded category: ${cat.name}`);
                 }
             } catch (catErr) {
@@ -84,55 +102,54 @@ const seedAdmin = async () => {
         }
 
         // Seed default lookbook items
-        const Lookbook = require('../models/Lookbook');
-        const lookbookCount = await Lookbook.countDocuments();
+        const lookbookCount = await prisma.lookbook.count();
         if (lookbookCount === 0) {
-            const defaultLookbook = [
-                {
-                    imageUrl: "https://images.unsplash.com/photo-1556821840-3a63f95609a7?w=600&q=80",
-                    chapter: "CHAPTER 01",
-                    title: "THE VOID",
-                    span: "col-span-2 row-span-2 md:h-[450px]",
-                    order: 1,
-                    isActive: true
-                },
-                {
-                    imageUrl: "https://images.unsplash.com/photo-1542272604-787c3835535d?w=600&q=80",
-                    chapter: "CHAPTER 02",
-                    title: "EARTH BOUND",
-                    span: "col-span-1 row-span-1 md:h-[217px]",
-                    order: 2,
-                    isActive: true
-                },
-                {
-                    imageUrl: "https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?w=600&q=80",
-                    chapter: "CHAPTER 03",
-                    title: "SHIMMER",
-                    span: "col-span-1 row-span-1 md:h-[217px]",
-                    order: 3,
-                    isActive: true
-                },
-                {
-                    imageUrl: "https://images.unsplash.com/photo-1624378439575-d8705ad7ae80?w=600&q=80",
-                    chapter: "CHAPTER 04",
-                    title: "ELECTRIC BLUE",
-                    span: "col-span-1 row-span-1 md:h-[217px]",
-                    order: 4,
-                    isActive: true
-                },
-                {
-                    imageUrl: "https://images.unsplash.com/photo-1618354691373-d851c5c3a990?w=600&q=80",
-                    chapter: "CHAPTER 05",
-                    title: "WATCHMAN",
-                    span: "col-span-1 row-span-1 md:h-[217px]",
-                    order: 5,
-                    isActive: true
-                }
-            ];
-            await Lookbook.insertMany(defaultLookbook);
+            await prisma.lookbook.createMany({
+                data: [
+                    {
+                        imageUrl: "https://images.unsplash.com/photo-1556821840-3a63f95609a7?w=600&q=80",
+                        chapter: "CHAPTER 01",
+                        title: "THE VOID",
+                        span: "col-span-2 row-span-2 md:h-[450px]",
+                        order: 1,
+                        isActive: true
+                    },
+                    {
+                        imageUrl: "https://images.unsplash.com/photo-1542272604-787c3835535d?w=600&q=80",
+                        chapter: "CHAPTER 02",
+                        title: "EARTH BOUND",
+                        span: "col-span-1 row-span-1 md:h-[217px]",
+                        order: 2,
+                        isActive: true
+                    },
+                    {
+                        imageUrl: "https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?w=600&q=80",
+                        chapter: "CHAPTER 03",
+                        title: "SHIMMER",
+                        span: "col-span-1 row-span-1 md:h-[217px]",
+                        order: 3,
+                        isActive: true
+                    },
+                    {
+                        imageUrl: "https://images.unsplash.com/photo-1624378439575-d8705ad7ae80?w=600&q=80",
+                        chapter: "CHAPTER 04",
+                        title: "ELECTRIC BLUE",
+                        span: "col-span-1 row-span-1 md:h-[217px]",
+                        order: 4,
+                        isActive: true
+                    },
+                    {
+                        imageUrl: "https://images.unsplash.com/photo-1618354691373-d851c5c3a990?w=600&q=80",
+                        chapter: "CHAPTER 05",
+                        title: "WATCHMAN",
+                        span: "col-span-1 row-span-1 md:h-[217px]",
+                        order: 5,
+                        isActive: true
+                    }
+                ]
+            });
             console.log('Seeded default Redsee Studios Lookbook chapters.');
         }
-
     } catch (error) {
         console.error('Error seeding admin/categories:', error);
     }

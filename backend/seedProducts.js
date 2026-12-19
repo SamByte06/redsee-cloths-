@@ -1,6 +1,6 @@
-const mongoose = require('mongoose');
 const dotenv = require('dotenv');
-const Product = require('./models/Product');
+const prisma = require('./config/prisma');
+const { computeProductDerivedFields } = require('./controllers/productController');
 
 dotenv.config();
 
@@ -511,30 +511,34 @@ const products = [
 
 const seedDB = async () => {
   try {
-    console.log('Connecting to MongoDB...');
-    await mongoose.connect(process.env.MONGO_URI);
+    console.log('Connecting to PostgreSQL via Prisma...');
+    await prisma.$connect();
     console.log('Connected!');
 
-    console.log('Clearing old schema products...');
-    await Product.deleteMany();
-
-    console.log('Calculating totalStock for products...');
-    products.forEach(p => {
-      p.totalStock = p.variants ? p.variants.reduce((acc, v) => acc + (v.stock || 0), 0) : 0;
-      if (!p.section) {
-        // Infer section from category name
-        if (p.category.toLowerCase().includes('women')) p.section = 'Women';
-        else p.section = 'Men';
-      }
-    });
+    console.log('Clearing old products...');
+    await prisma.product.deleteMany();
 
     console.log('Inserting new variant-based products...');
-    await Product.insertMany(products);
+    for (const p of products) {
+      const derived = computeProductDerivedFields(p.pricing, p.variants);
+      const section = p.section || (p.category.toLowerCase().includes('women') ? 'Women' : 'Men');
+      await prisma.product.create({
+        data: {
+          ...p,
+          section,
+          pricing: derived.pricing,
+          totalStock: derived.totalStock,
+          inventoryStatus: derived.inventoryStatus,
+        },
+      });
+    }
     console.log(`Successfully added ${products.length} products to Redsee!`);
 
+    await prisma.$disconnect();
     process.exit(0);
   } catch (err) {
     console.error('Error seeding data:', err);
+    await prisma.$disconnect();
     process.exit(1);
   }
 };

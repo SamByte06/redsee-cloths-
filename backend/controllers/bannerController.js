@@ -1,118 +1,101 @@
-const Banner = require('../models/Banner');
+const prisma = require('../config/prisma');
 
-// @desc    Get all active banners
-// @route   GET /api/banners
-// @access  Public
 const getBanners = async (req, res) => {
   try {
     const now = new Date();
-    const banners = await Banner.find({
-      isActive: true,
-      $and: [
-        { $or: [{ startDate: null }, { startDate: { $lte: now } }] },
-        { $or: [{ endDate: null }, { endDate: { $gte: now } }] }
-      ]
-    }).sort({ order: 1 });
+    const banners = await prisma.banner.findMany({
+      where: {
+        isActive: true,
+        AND: [
+          { OR: [{ startDate: null }, { startDate: { lte: now } }] },
+          { OR: [{ endDate: null }, { endDate: { gte: now } }] }
+        ]
+      },
+      orderBy: { order: 'asc' }
+    });
     res.json(banners);
   } catch (error) {
     res.status(500).json({ message: 'Server Error' });
   }
 };
 
-// @desc    Get all banners (including inactive)
-// @route   GET /api/banners/all
-// @access  Private/Admin
 const getAllBanners = async (req, res) => {
   try {
-    const banners = await Banner.find({}).sort({ order: 1 });
+    const banners = await prisma.banner.findMany({ orderBy: { order: 'asc' } });
     res.json(banners);
   } catch (error) {
     res.status(500).json({ message: 'Server Error' });
   }
 };
 
-// @desc    Create a banner
-// @route   POST /api/banners
-// @access  Private/Admin
 const createBanner = async (req, res) => {
   try {
     const { imageUrl, linkUrl, title, description, isActive, order, startDate, endDate } = req.body;
-    
     if (!imageUrl) {
       return res.status(400).json({ message: 'Image URL is required' });
     }
 
-    const banner = new Banner({
-      imageUrl,
-      linkUrl,
-      title,
-      description,
-      isActive,
-      order,
-      startDate: startDate || null,
-      endDate: endDate || null,
+    const createdBanner = await prisma.banner.create({
+      data: {
+        imageUrl,
+        linkUrl: linkUrl || '/shop',
+        title,
+        description,
+        isActive: isActive !== undefined ? isActive : true,
+        order: order !== undefined ? Number(order) : 0,
+        startDate: startDate ? new Date(startDate) : null,
+        endDate: endDate ? new Date(endDate) : null,
+      }
     });
-
-    const createdBanner = await banner.save();
     res.status(201).json(createdBanner);
   } catch (error) {
     res.status(500).json({ message: 'Server Error' });
   }
 };
 
-// @desc    Update a banner
-// @route   PUT /api/banners/:id
-// @access  Private/Admin
 const updateBanner = async (req, res) => {
   try {
     const { imageUrl, linkUrl, title, description, isActive, order, startDate, endDate } = req.body;
-
-    const banner = await Banner.findById(req.params.id);
-
-    if (banner) {
-      banner.imageUrl = imageUrl || banner.imageUrl;
-      banner.linkUrl = linkUrl !== undefined ? linkUrl : banner.linkUrl;
-      banner.title = title !== undefined ? title : banner.title;
-      banner.description = description !== undefined ? description : banner.description;
-      banner.isActive = isActive !== undefined ? isActive : banner.isActive;
-      banner.order = order !== undefined ? order : banner.order;
-      banner.startDate = startDate !== undefined ? (startDate || null) : banner.startDate;
-      banner.endDate = endDate !== undefined ? (endDate || null) : banner.endDate;
-
-      const updatedBanner = await banner.save();
-      res.json(updatedBanner);
-    } else {
-      res.status(404).json({ message: 'Banner not found' });
+    const banner = await prisma.banner.findUnique({ where: { id: req.params.id } });
+    if (!banner) {
+      return res.status(404).json({ message: 'Banner not found' });
     }
+
+    const updatedBanner = await prisma.banner.update({
+      where: { id: req.params.id },
+      data: {
+        imageUrl: imageUrl || banner.imageUrl,
+        linkUrl: linkUrl !== undefined ? linkUrl : banner.linkUrl,
+        title: title !== undefined ? title : banner.title,
+        description: description !== undefined ? description : banner.description,
+        isActive: isActive !== undefined ? isActive : banner.isActive,
+        order: order !== undefined ? Number(order) : banner.order,
+        startDate: startDate !== undefined ? (startDate ? new Date(startDate) : null) : banner.startDate,
+        endDate: endDate !== undefined ? (endDate ? new Date(endDate) : null) : banner.endDate,
+      }
+    });
+    res.json(updatedBanner);
   } catch (error) {
     res.status(500).json({ message: 'Server Error' });
   }
 };
 
-// @desc    Delete a banner
-// @route   DELETE /api/banners/:id
-// @access  Private/Admin
 const deleteBanner = async (req, res) => {
   try {
-    const banner = await Banner.findById(req.params.id);
-
-    if (banner) {
-      await banner.deleteOne();
-      res.json({ message: 'Banner removed' });
-    } else {
-      res.status(404).json({ message: 'Banner not found' });
+    const banner = await prisma.banner.findUnique({ where: { id: req.params.id } });
+    if (!banner) {
+      return res.status(404).json({ message: 'Banner not found' });
     }
+    await prisma.banner.delete({ where: { id: req.params.id } });
+    res.json({ message: 'Banner removed' });
   } catch (error) {
     res.status(500).json({ message: 'Server Error' });
   }
 };
 
-// @desc    Get single banner by ID
-// @route   GET /api/banners/:id
-// @access  Public
 const getBannerById = async (req, res) => {
   try {
-    const banner = await Banner.findById(req.params.id);
+    const banner = await prisma.banner.findUnique({ where: { id: req.params.id } });
     if (banner) {
       res.json(banner);
     } else {

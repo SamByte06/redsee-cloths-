@@ -47,17 +47,24 @@ export default function AdminOrders() {
     const socket = getSocket();
     socket.connect();
     const handleNewOrder = () => {
-      fetchOrders();
+      fetchOrders(true);
     };
     socket.on('new_order', handleNewOrder);
+
+    // Polling fallback for serverless deployments where persistent Socket.IO is unavailable
+    const pollInterval = setInterval(() => {
+      fetchOrders(true);
+    }, 20000);
+
     return () => {
       socket.off('new_order', handleNewOrder);
+      clearInterval(pollInterval);
     };
   }, [user]);
 
-  const fetchOrders = async () => {
+  const fetchOrders = async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const config = { headers: { Authorization: `Bearer ${user?.token}` } };
       const { data } = await api.get('/api/orders', config);
       setOrders(data);

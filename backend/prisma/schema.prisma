@@ -1,0 +1,220 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String   @id @default(cuid()) @map("_id")
+  firebaseUid    String?
+  name           String
+  email          String?  @unique
+  phone          String?  @unique
+  password       String?
+  hasPassword    Boolean  @default(false)
+  authProvider   String   @default("email")
+  avatar         String?
+  isVerified     Boolean  @default(false)
+  emailOtp       String?
+  otpExpire      DateTime?
+  tempPassword   String?
+  gender         String?
+  role           String   @default("user")
+  permissions    String[] @default([])
+  addresses      Json     @default("[]")
+  wishlist       String[] @default([])
+  cart           Json     @default("[]")
+  rewards        Int      @default(0)
+  orderHistory   String[] @default([])
+  recentlyViewed Json     @default("[]")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  orders          Order[]
+  reviews         Review[]
+  tickets         Ticket[]         @relation("TicketUser")
+  assignedTickets Ticket[]         @relation("TicketAdmin")
+  pendingPayments PendingPayment[]
+}
+
+model Category {
+  id             String   @id @default(cuid()) @map("_id")
+  name           String
+  slug           String   @unique
+  section        String?
+  parentCategory String?
+  imageUrl       String   @default("")
+  isActive       Boolean  @default(true)
+  order          Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model Banner {
+  id          String    @id @default(cuid()) @map("_id")
+  imageUrl    String
+  linkUrl     String    @default("/shop")
+  title       String?
+  description String?
+  isActive    Boolean   @default(true)
+  order       Int       @default(0)
+  startDate   DateTime?
+  endDate     DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Product {
+  id              String   @id @default(cuid()) @map("_id")
+  name            String
+  slug            String   @unique
+  description     String
+  category        String
+  section         String   @default("Men")
+  navbarCategory  String   @default("")
+  bannerId        String?
+  brand           String   @default("Redsee Store")
+  clicks          Int      @default(0)
+  salesCount      Int      @default(0)
+  totalStock      Int      @default(0)
+  pricing         Json
+  supplierUrl     String   @default("")
+  supplierCost    Float    @default(0)
+  variants        Json     @default("[]")
+  images          Json     @default("[]")
+  tags            String[] @default([])
+  inventoryStatus String   @default("In Stock")
+  featured        Boolean  @default(false)
+  published       Boolean  @default(true)
+  createdBy       String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  reviews Review[]
+}
+
+model Order {
+  id                String   @id @map("_id")
+  userId            String
+  products          Json     @default("[]")
+  paymentStatus     String   @default("Pending")
+  orderStatus       String   @default("Pending")
+  shippingAddress   Json?
+  paymentMethod     String
+  utrNumber         String?
+  meeshoOrderId     String?
+  resellerNotes     String?
+  trackingId        String?
+  courier           String?
+  totalAmount       Float
+  razorpayOrderId   String?
+  razorpayPaymentId String?
+  razorpaySignature String?
+  isDelivered       Boolean  @default(false)
+  deliveredAt       DateTime?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model PendingPayment {
+  id               String   @id @default(cuid()) @map("_id")
+  razorpayOrderId  String   @unique
+  userId           String
+  items            Json     @default("[]")
+  shippingAddress  Json?
+  calculatedAmount Float
+  status           String   @default("pending")
+  completedOrderId String?
+  createdAt        DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Review {
+  id                 String   @id @default(cuid()) @map("_id")
+  productId          String
+  userId             String
+  orderId            String
+  userName           String
+  userProfileImage   String?
+  rating             Int
+  reviewTitle        String?
+  reviewDescription  String
+  reviewImages       String[] @default([])
+  reviewVideos       String[] @default([])
+  isVerifiedPurchase Boolean  @default(true)
+  isHidden           Boolean  @default(false)
+  isFeatured         Boolean  @default(false)
+  isPinned           Boolean  @default(false)
+  isResolved         Boolean  @default(false)
+  adminReply         Json?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([productId, isHidden, isPinned, createdAt])
+}
+
+model Ticket {
+  id            String   @id @default(cuid()) @map("_id")
+  userId        String
+  orderId       String?
+  subject       String
+  category      String
+  description   String
+  attachments   String[] @default([])
+  status        String   @default("Open")
+  priority      String   @default("Low")
+  assignedAdmin String?
+  internalNotes Json     @default("[]")
+  messages      Json     @default("[]")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user  User  @relation("TicketUser", fields: [userId], references: [id], onDelete: Cascade)
+  admin User? @relation("TicketAdmin", fields: [assignedAdmin], references: [id])
+
+  @@index([userId, status, createdAt])
+  @@index([status, priority, createdAt])
+}
+
+model Coupon {
+  id        String   @id @default(cuid()) @map("_id")
+  code      String   @unique
+  discount  Float
+  expiry    DateTime
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Event {
+  id          String   @id @default(cuid()) @map("_id")
+  title       String
+  description String
+  imageUrl    String   @default("")
+  date        DateTime
+  link        String   @default("")
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Lookbook {
+  id        String   @id @default(cuid()) @map("_id")
+  imageUrl  String
+  chapter   String
+  title     String
+  span      String   @default("col-span-1 row-span-1 md:h-[217px]")
+  isActive  Boolean  @default(true)
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

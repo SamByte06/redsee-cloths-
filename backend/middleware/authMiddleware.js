@@ -1,5 +1,5 @@
 const jwt = require('jsonwebtoken');
-const User = require('../models/User');
+const prisma = require('../config/prisma');
 
 const protect = async (req, res, next) => {
   let token;
@@ -13,11 +13,17 @@ const protect = async (req, res, next) => {
   if (token) {
     try {
       const decoded = jwt.verify(token, process.env.JWT_SECRET || 'fallback_secret');
-      
-      req.user = await User.findById(decoded.id).select('-password');
-      if (!req.user) {
+
+      const user = await prisma.user.findUnique({
+        where: { id: decoded.id },
+      });
+
+      if (!user) {
         return res.status(401).json({ message: 'Not authorized, user not found' });
       }
+
+      const { password, ...safeUser } = user;
+      req.user = safeUser;
       next();
     } catch (error) {
       console.error(error);
@@ -47,7 +53,7 @@ const coadmin = (req, res, next) => {
 const requirePermission = (permission) => {
   return (req, res, next) => {
     if (req.user && req.user.role === 'admin') {
-      return next(); // Admin has all permissions
+      return next();
     }
     if (req.user && req.user.role === 'coadmin' && req.user.permissions?.includes(permission)) {
       return next();
