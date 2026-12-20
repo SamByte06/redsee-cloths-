@@ -10,8 +10,34 @@ const app = express();
 
 // Middleware
 const cookieParser = require('cookie-parser');
+
+const defaultAllowedOrigins = [
+  'https://www.redseestore.com',
+  'https://redseestore.com',
+  'http://localhost:3000',
+  'http://localhost:3001',
+];
+const extraOrigins = (process.env.CORS_ORIGINS || '')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+const allowedOrigins = [...new Set([...defaultAllowedOrigins, ...extraOrigins])];
+
+const corsOriginHandler = (origin, callback) => {
+  // Allow non-browser requests (curl, healthchecks, Razorpay webhooks) with no Origin header
+  if (!origin) return callback(null, true);
+  if (
+    allowedOrigins.includes(origin) ||
+    /^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.amplifyapp\.com$/i.test(origin)
+  ) {
+    return callback(null, true);
+  }
+  console.warn('[CORS] Blocked origin:', origin);
+  return callback(new Error(`Origin ${origin} not allowed by CORS`));
+};
+
 app.use(cors({
-  origin: true,
+  origin: corsOriginHandler,
   credentials: true,
 }));
 app.use(express.json());
@@ -97,12 +123,10 @@ const { Server } = require('socket.io');
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: {
-    origin: (origin, callback) => {
-      callback(null, origin || "*");
-    },
+    origin: corsOriginHandler,
     credentials: true,
-    methods: ["GET", "POST", "PUT", "DELETE"]
-  }
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+  },
 });
 
 app.set('socketio', io);

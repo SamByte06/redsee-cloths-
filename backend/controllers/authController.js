@@ -7,21 +7,51 @@ const sendEmail = require('../utils/sendEmail');
 
 // Initialize Firebase Admin (Only works if credentials are provided in env)
 try {
-  if (process.env.FIREBASE_PROJECT_ID && process.env.FIREBASE_CLIENT_EMAIL && process.env.FIREBASE_PRIVATE_KEY) {
+  if (
+    !admin.apps.length &&
+    process.env.FIREBASE_PROJECT_ID &&
+    process.env.FIREBASE_CLIENT_EMAIL &&
+    process.env.FIREBASE_PRIVATE_KEY
+  ) {
     const privateKey = process.env.FIREBASE_PRIVATE_KEY
       .replace(/^["']|["']$/g, '')
       .replace(/\\n/g, '\n');
     admin.initializeApp({
       credential: admin.credential.cert({
-        projectId: process.env.FIREBASE_PROJECT_ID,
-        clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
+        projectId: process.env.FIREBASE_PROJECT_ID.trim(),
+        clientEmail: process.env.FIREBASE_CLIENT_EMAIL.trim(),
         privateKey,
       }),
     });
+    console.log('Firebase Admin initialized for project:', process.env.FIREBASE_PROJECT_ID.trim());
   }
 } catch (error) {
-  console.log('Firebase Admin initialization skipped:', error.message);
+  console.error('Firebase Admin initialization failed:', error.code || error.message);
 }
+
+// Shared helper to verify Firebase ID tokens and log the real failure reason safely
+const verifyFirebaseToken = async (idToken, routeName) => {
+  if (!idToken || typeof idToken !== 'string') {
+    console.error(`[Firebase Auth] Missing or invalid idToken in ${routeName}`);
+    const err = new Error('Missing Firebase ID token');
+    err.statusCode = 401;
+    throw err;
+  }
+  try {
+    return await admin.auth().verifyIdToken(idToken);
+  } catch (verifyError) {
+    console.error('[Firebase Auth] Token verification failed:', {
+      route: routeName,
+      code: verifyError.code || 'unknown',
+      message: verifyError.message,
+      configuredProjectId: process.env.FIREBASE_PROJECT_ID ? process.env.FIREBASE_PROJECT_ID.trim() : 'unset',
+    });
+    const err = new Error(verifyError.message || 'Token verification failed');
+    err.code = verifyError.code;
+    err.statusCode = 401;
+    throw err;
+  }
+};
 
 const generateTokenAndSetCookie = (res, userId) => {
   const token = jwt.sign({ id: userId }, process.env.JWT_SECRET || 'fallback_secret', {
@@ -49,9 +79,13 @@ const googleLogin = async (req, res) => {
 
     let decodedToken;
     try {
-      decodedToken = await admin.auth().verifyIdToken(idToken);
+      decodedToken = await verifyFirebaseToken(idToken, 'googleLogin');
     } catch (verifyError) {
-      return res.status(401).json({ message: 'Token verification failed', error: verifyError.message });
+      return res.status(401).json({
+        message: 'Token verification failed',
+        code: verifyError.code || undefined,
+        error: verifyError.message,
+      });
     }
 
     const email = String(decodedToken.email || '').trim().toLowerCase();
@@ -93,9 +127,13 @@ const phoneLogin = async (req, res) => {
 
     let decodedToken;
     try {
-      decodedToken = await admin.auth().verifyIdToken(idToken);
+      decodedToken = await verifyFirebaseToken(idToken, 'phoneLogin');
     } catch (verifyError) {
-      return res.status(401).json({ message: 'Token verification failed', error: verifyError.message });
+      return res.status(401).json({
+        message: 'Token verification failed',
+        code: verifyError.code || undefined,
+        error: verifyError.message,
+      });
     }
 
     const phone = decodedToken.phone_number;
@@ -137,9 +175,13 @@ const googleSignup = async (req, res) => {
 
     let decodedToken;
     try {
-      decodedToken = await admin.auth().verifyIdToken(idToken);
+      decodedToken = await verifyFirebaseToken(idToken, 'googleSignup');
     } catch (verifyError) {
-      return res.status(401).json({ message: 'Token verification failed', error: verifyError.message });
+      return res.status(401).json({
+        message: 'Token verification failed',
+        code: verifyError.code || undefined,
+        error: verifyError.message,
+      });
     }
 
     const normalizedEmail = String(email || '').trim().toLowerCase();
