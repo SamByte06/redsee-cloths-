@@ -6,6 +6,9 @@ import { RootState } from '@/store/store';
 import { useRouter } from 'next/navigation';
 import api from '@/lib/axios';
 import { Plus, Search, Trash2, LayoutGrid, CheckCircle, XCircle, Pencil } from 'lucide-react';
+import { saveDraft, loadDraft, clearDraft, isDraftExpired } from '@/lib/formDraft';
+
+const CATEGORY_DRAFT_KEY = 'redsee_draft_new_category';
 
 interface Category {
   _id: string;
@@ -40,6 +43,53 @@ export default function ManageCategories() {
   const [categoryType, setCategoryType] = useState<'navbar' | 'subcategory'>('navbar');
   const [newCatSection, setNewCatSection] = useState<'Men' | 'Women' | 'Accessories'>('Men');
   const [newCatParentId, setNewCatParentId] = useState('');
+  const [draftHydrated, setDraftHydrated] = useState(false);
+
+  // Restore cached category draft if within 3-minute TTL
+  useEffect(() => {
+    const draft = loadDraft<any>(CATEGORY_DRAFT_KEY);
+    if (draft) {
+      setIsCreating(true);
+      if (draft.newCatName !== undefined) setNewCatName(draft.newCatName);
+      if (draft.newCatSlug !== undefined) setNewCatSlug(draft.newCatSlug);
+      if (draft.newCatImageUrl !== undefined) setNewCatImageUrl(draft.newCatImageUrl);
+      if (draft.categoryType !== undefined) setCategoryType(draft.categoryType);
+      if (draft.newCatSection !== undefined) setNewCatSection(draft.newCatSection);
+      if (draft.newCatParentId !== undefined) setNewCatParentId(draft.newCatParentId);
+    }
+    setDraftHydrated(true);
+  }, []);
+
+  // Auto-save category create form for 3 minutes
+  useEffect(() => {
+    if (!draftHydrated || editingCategory) return;
+    if (isCreating && (newCatName.trim() || newCatSlug.trim() || newCatImageUrl)) {
+      saveDraft(CATEGORY_DRAFT_KEY, {
+        newCatName,
+        newCatSlug,
+        newCatImageUrl,
+        categoryType,
+        newCatSection,
+        newCatParentId,
+      });
+    }
+  }, [draftHydrated, editingCategory, isCreating, newCatName, newCatSlug, newCatImageUrl, categoryType, newCatSection, newCatParentId]);
+
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible' && !editingCategory && isCreating && isDraftExpired(CATEGORY_DRAFT_KEY)) {
+        if (newCatName || newCatSlug || newCatImageUrl) {
+          setNewCatName('');
+          setNewCatSlug('');
+          setNewCatImageUrl('');
+          setNewCatParentId('');
+          setIsCreating(false);
+        }
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, [editingCategory, isCreating, newCatName, newCatSlug, newCatImageUrl]);
   
   useEffect(() => {
     if (!user || !['admin', 'coadmin'].includes(user.role)) {
@@ -89,6 +139,7 @@ export default function ManageCategories() {
     setNewCatSection('Men');
     setIsCreating(false);
     setEditingCategory(null);
+    clearDraft(CATEGORY_DRAFT_KEY);
   };
 
   const handleSubmitCategory = async (e: React.FormEvent) => {

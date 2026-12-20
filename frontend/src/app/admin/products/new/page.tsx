@@ -9,6 +9,9 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, Plus, X, Save, Image as ImageIcon, Loader2, Package } from 'lucide-react';
 import Link from 'next/link';
 import ImageUpload, { CloudinaryImage } from '@/components/ImageUpload';
+import { saveDraft, loadDraft, clearDraft, isDraftExpired } from '@/lib/formDraft';
+
+const PRODUCT_DRAFT_KEY = 'redsee_draft_new_product';
 
 export default function AddProduct() {
   const { user } = useSelector((state: RootState) => state.auth);
@@ -69,6 +72,114 @@ export default function AddProduct() {
 
   const [dbCategories, setDbCategories] = useState<any[]>([]);
   const [banners, setBanners] = useState<any[]>([]);
+  const [draftHydrated, setDraftHydrated] = useState(false);
+
+  // Restore cached form draft if within 3-minute TTL
+  useEffect(() => {
+    const draft = loadDraft<any>(PRODUCT_DRAFT_KEY);
+    if (draft) {
+      if (draft.name !== undefined) setName(draft.name);
+      if (draft.description !== undefined) setDescription(draft.description);
+      if (draft.selectedSection !== undefined) setSelectedSection(draft.selectedSection);
+      if (draft.selectedNavbarCategory !== undefined) setSelectedNavbarCategory(draft.selectedNavbarCategory);
+      if (draft.selectedSubcategory !== undefined) setSelectedSubcategory(draft.selectedSubcategory);
+      if (draft.bannerId !== undefined) setBannerId(draft.bannerId);
+      if (draft.brand !== undefined) setBrand(draft.brand);
+      if (draft.originalPrice !== undefined) setOriginalPrice(draft.originalPrice);
+      if (draft.discountPercentage !== undefined) setDiscountPercentage(draft.discountPercentage);
+      if (draft.supplierUrl !== undefined) setSupplierUrl(draft.supplierUrl);
+      if (draft.supplierCost !== undefined) setSupplierCost(draft.supplierCost);
+      if (Array.isArray(draft.images)) setImages(draft.images);
+      if (Array.isArray(draft.tags)) setTags(draft.tags);
+      if (draft.featured !== undefined) setFeatured(draft.featured);
+      if (draft.published !== undefined) setPublished(draft.published);
+      if (Array.isArray(draft.variants)) setVariants(draft.variants);
+    }
+    setDraftHydrated(true);
+  }, []);
+
+  // Auto-save draft for 3 minutes whenever form fields change
+  useEffect(() => {
+    if (!draftHydrated) return;
+    const hasContent =
+      name.trim() !== '' ||
+      description.trim() !== '' ||
+      selectedNavbarCategory !== '' ||
+      selectedSubcategory !== '' ||
+      originalPrice > 0 ||
+      supplierUrl.trim() !== '' ||
+      images.length > 0 ||
+      variants.length > 0 ||
+      tags.length > 0;
+
+    if (hasContent) {
+      saveDraft(PRODUCT_DRAFT_KEY, {
+        name,
+        description,
+        selectedSection,
+        selectedNavbarCategory,
+        selectedSubcategory,
+        bannerId,
+        brand,
+        originalPrice,
+        discountPercentage,
+        supplierUrl,
+        supplierCost,
+        images,
+        tags,
+        featured,
+        published,
+        variants,
+      });
+    }
+  }, [
+    draftHydrated,
+    name,
+    description,
+    selectedSection,
+    selectedNavbarCategory,
+    selectedSubcategory,
+    bannerId,
+    brand,
+    originalPrice,
+    discountPercentage,
+    supplierUrl,
+    supplierCost,
+    images,
+    tags,
+    featured,
+    published,
+    variants,
+  ]);
+
+  // Release form if user returns after the 3-minute cache window expires
+  useEffect(() => {
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible' && isDraftExpired(PRODUCT_DRAFT_KEY)) {
+        // Keep form intact only if nothing was saved; if expired, reset fields
+        if (localStorage.getItem(PRODUCT_DRAFT_KEY) === null && (name || description || images.length > 0 || variants.length > 0)) {
+          setName('');
+          setDescription('');
+          setSelectedSection('Men');
+          setSelectedNavbarCategory('');
+          setSelectedSubcategory('');
+          setBannerId('');
+          setBrand('Redsee Store');
+          setOriginalPrice(0);
+          setDiscountPercentage(0);
+          setSupplierUrl('');
+          setSupplierCost(0);
+          setImages([]);
+          setTags([]);
+          setFeatured(false);
+          setPublished(true);
+          setVariants([]);
+        }
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+  }, [name, description, images.length, variants.length]);
 
   useEffect(() => {
     const fetchDbCategories = async () => {
@@ -160,6 +271,7 @@ export default function AddProduct() {
         featured,
         published
       });
+      clearDraft(PRODUCT_DRAFT_KEY);
       router.push('/admin/products');
     } catch (err: any) {
       console.error(err);

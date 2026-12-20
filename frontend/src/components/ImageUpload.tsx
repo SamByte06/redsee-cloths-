@@ -18,6 +18,51 @@ interface ImageUploadProps {
   onChange: (images: (string | CloudinaryImage)[]) => void;
 }
 
+// Compress large phone/camera images on the client so uploads stay fast and under server limits
+const compressImageIfNeeded = (file: File): Promise<File> => {
+  if (file.size <= 800 * 1024 || !file.type.startsWith('image/')) {
+    return Promise.resolve(file);
+  }
+  return new Promise((resolve) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const maxDim = 1600;
+      let { width, height } = img;
+      if (width > maxDim || height > maxDim) {
+        if (width >= height) {
+          height = Math.round((height * maxDim) / width);
+          width = maxDim;
+        } else {
+          width = Math.round((width * maxDim) / height);
+          height = maxDim;
+        }
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return resolve(file);
+      ctx.drawImage(img, 0, 0, width, height);
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) return resolve(file);
+          const compressedName = file.name.replace(/\.[^.]+$/, '.jpg');
+          resolve(new File([blob], compressedName, { type: 'image/jpeg' }));
+        },
+        'image/jpeg',
+        0.82
+      );
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(file);
+    };
+    img.src = objectUrl;
+  });
+};
+
 export default function ImageUpload({ images, onChange }: ImageUploadProps) {
   const [uploading, setUploading] = useState(false);
   const { user } = useSelector((state: RootState) => state.auth);
@@ -30,8 +75,9 @@ export default function ImageUpload({ images, onChange }: ImageUploadProps) {
     try {
       const newImages = [...images];
       
-      // Upload each file to the backend
-      for (const file of acceptedFiles) {
+      // Compress if needed and upload each file to the backend
+      for (const rawFile of acceptedFiles) {
+        const file = await compressImageIfNeeded(rawFile);
         const formData = new FormData();
         formData.append('image', file);
         
@@ -48,7 +94,10 @@ export default function ImageUpload({ images, onChange }: ImageUploadProps) {
       onChange(newImages);
     } catch (error: any) {
       console.error('Error uploading image:', error);
-      alert(error.response?.data?.message || error.message || 'Failed to upload image. Please try again.');
+      const msg = error.response?.data?.message || (error.message === 'Network Error'
+        ? 'Network Error: Could not reach upload server (check connection or file size).'
+        : error.message) || 'Failed to upload image. Please try again.';
+      alert(msg);
     } finally {
       setUploading(false);
     }
