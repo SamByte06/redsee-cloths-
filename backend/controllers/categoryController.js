@@ -33,15 +33,21 @@ const getAdminCategories = async (req, res) => {
 
 const createCategory = async (req, res) => {
   try {
-    const { name, imageUrl, isActive, order, section, parentCategory } = req.body;
+    const { name, slug: providedSlug, imageUrl, isActive, order, section, parentCategory } = req.body;
     if (!name) {
       return res.status(400).json({ message: 'Name is required' });
     }
 
-    const baseSlug = name.toLowerCase().replace(/[\s_]/g, '-').replace(/[^\w-]+/g, '');
-    let slug = baseSlug;
-    if (section && (!parentCategory || parentCategory === '')) {
-      slug = `${baseSlug}-${section.toLowerCase()}`;
+    let resolvedSection = section || null;
+    if (!resolvedSection && parentCategory) {
+      const parent = await prisma.category.findUnique({ where: { id: parentCategory } });
+      if (parent?.section) resolvedSection = parent.section;
+    }
+
+    const rawBase = (providedSlug || name).toLowerCase().replace(/[\s_]/g, '-').replace(/[^\w-]+/g, '');
+    let slug = rawBase;
+    if (!providedSlug && resolvedSection && (!parentCategory || parentCategory === '')) {
+      slug = `${rawBase}-${resolvedSection.toLowerCase()}`;
     }
 
     const categoryExists = await prisma.category.findUnique({ where: { slug } });
@@ -53,7 +59,7 @@ const createCategory = async (req, res) => {
       data: {
         name,
         slug,
-        section: section || null,
+        section: resolvedSection,
         parentCategory: parentCategory || null,
         imageUrl: imageUrl || '',
         isActive: isActive !== undefined ? isActive : true,

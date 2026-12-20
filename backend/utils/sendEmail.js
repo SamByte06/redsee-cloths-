@@ -1,8 +1,9 @@
 const nodemailer = require('nodemailer');
 
 const sendEmail = async (options) => {
-  const emailUser = process.env.EMAIL_USER;
-  const emailPass = process.env.EMAIL_PASS;
+  const emailUser = process.env.EMAIL_USER ? process.env.EMAIL_USER.trim() : '';
+  // Gmail App Passwords are often copied with spaces ("xxxx xxxx xxxx xxxx"); strip whitespace
+  const emailPass = process.env.EMAIL_PASS ? process.env.EMAIL_PASS.replace(/\s+/g, '').trim() : '';
 
   if (!emailUser || !emailPass) {
     const msg = 'Email service credentials (EMAIL_USER / EMAIL_PASS) are missing.';
@@ -14,7 +15,9 @@ const sendEmail = async (options) => {
   }
 
   const transporter = nodemailer.createTransport({
-    service: 'gmail',
+    host: 'smtp.gmail.com',
+    port: 465,
+    secure: true,
     auth: {
       user: emailUser,
       pass: emailPass,
@@ -30,13 +33,16 @@ const sendEmail = async (options) => {
   };
 
   try {
-    await transporter.sendMail(mailOptions);
-    console.log(`Email sent successfully to ${options.email}`);
+    const info = await transporter.sendMail(mailOptions);
+    console.log(`[Email] Sent successfully to ${options.email} (messageId: ${info.messageId})`);
   } catch (error) {
-    console.error('Error sending email:', error);
-    if (process.env.NODE_ENV === 'production') {
-      throw new Error('Failed to send verification email. Please try again later.');
-    }
+    console.error('[Email] Send failed:', {
+      to: options.email,
+      code: error.code || 'unknown',
+      responseCode: error.responseCode || 'unknown',
+      response: error.response || error.message,
+    });
+    throw new Error('Failed to send verification email. Please try again later.');
   }
 };
 

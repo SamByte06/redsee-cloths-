@@ -79,12 +79,12 @@ const seedAdmin = async () => {
 
         // Seed default categories
         const defaultCategories = [
-            { name: 'Oversized', slug: 'oversized', imageUrl: '/overts.png', order: 1, isActive: true },
-            { name: 'Hoodies', slug: 'hoodies', imageUrl: '/hoodie.png', order: 2, isActive: true },
-            { name: 'Cargo', slug: 'cargo', imageUrl: '/cargo.png', order: 3, isActive: true },
-            { name: 'Lower', slug: 'lower', imageUrl: '/lower.png', order: 4, isActive: true },
-            { name: 'Shirts', slug: 'shirts', imageUrl: '/shirt.png', order: 5, isActive: true },
-            { name: 'Jackets', slug: 'jacket', imageUrl: '/jacket.png', order: 6, isActive: true },
+            { name: 'Oversized', slug: 'oversized', section: 'Men', imageUrl: '/overts.png', order: 1, isActive: true },
+            { name: 'Hoodies', slug: 'hoodies', section: 'Men', imageUrl: '/hoodie.png', order: 2, isActive: true },
+            { name: 'Cargo', slug: 'cargo', section: 'Men', imageUrl: '/cargo.png', order: 3, isActive: true },
+            { name: 'Lower', slug: 'lower', section: 'Men', imageUrl: '/lower.png', order: 4, isActive: true },
+            { name: 'Shirts', slug: 'shirts', section: 'Men', imageUrl: '/shirt.png', order: 5, isActive: true },
+            { name: 'Jackets', slug: 'jacket', section: 'Men', imageUrl: '/jacket.png', order: 6, isActive: true },
         ];
 
         for (const cat of defaultCategories) {
@@ -95,6 +95,11 @@ const seedAdmin = async () => {
                 if (!exists) {
                     await prisma.category.create({ data: cat });
                     console.log(`Seeded category: ${cat.name}`);
+                } else if (!exists.section && !exists.parentCategory) {
+                    await prisma.category.update({
+                        where: { id: exists.id },
+                        data: { section: cat.section }
+                    });
                 }
             } catch (catErr) {
                 console.warn(`Category seeding skipped for ${cat.name}:`, catErr.message);

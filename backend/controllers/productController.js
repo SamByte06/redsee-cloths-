@@ -164,7 +164,11 @@ const createProduct = async (req, res) => {
       published,
     } = req.body;
 
-    const slug = name.toLowerCase().replace(/[\s_]/g, '-').replace(/[^\w-]+/g, '');
+    let slug = name.toLowerCase().replace(/[\s_]/g, '-').replace(/[^\w-]+/g, '');
+    const existingSlug = await prisma.product.findUnique({ where: { slug } });
+    if (existingSlug) {
+      slug = `${slug}-${Date.now().toString(36).slice(-4)}`;
+    }
     const derived = computeProductDerivedFields(pricing, variants);
 
     const createdProduct = await prisma.product.create({

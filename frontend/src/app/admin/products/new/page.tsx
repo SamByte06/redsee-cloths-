@@ -226,7 +226,7 @@ export default function AddProduct() {
                     className="w-full bg-zinc-50 dark:bg-black/40 border border-zinc-200 dark:border-white/10 focus:border-[#ff0033] rounded-lg px-4 py-3 text-black dark:text-white outline-none transition-colors appearance-none cursor-pointer font-poppins"
                   >
                     <option value="">Select Navbar Category...</option>
-                    {dbCategories.filter(cat => !cat.parentCategory && cat.section === selectedSection).map(cat => (
+                    {dbCategories.filter(cat => !cat.parentCategory && (cat.section || 'Men') === selectedSection).map(cat => (
                       <option key={cat._id} value={cat.name}>{cat.name}</option>
                     ))}
                   </select>
@@ -241,12 +241,23 @@ export default function AddProduct() {
                   >
                     <option value="">Select Subcategory...</option>
                     {(() => {
-                      const parentCatObj = dbCategories.find(cat => !cat.parentCategory && cat.section === selectedSection && cat.name === selectedNavbarCategory);
-                      return parentCatObj 
-                        ? dbCategories.filter(cat => cat.parentCategory?._id === parentCatObj._id || cat.parentCategory === parentCatObj._id).map(cat => (
-                          <option key={cat._id} value={cat.name}>{cat.name}</option>
-                        ))
-                        : [];
+                      const parentCatObj = dbCategories.find(
+                        cat => !cat.parentCategory && (cat.section || 'Men') === selectedSection && cat.name === selectedNavbarCategory
+                      );
+                      if (!parentCatObj) return [];
+                      const subs = dbCategories.filter(
+                        cat => cat.parentCategory?._id === parentCatObj._id || cat.parentCategory === parentCatObj._id
+                      );
+                      if (subs.length === 0) {
+                        return [
+                          <option key={parentCatObj._id} value={parentCatObj.name}>
+                            {parentCatObj.name} (General)
+                          </option>
+                        ];
+                      }
+                      return subs.map(cat => (
+                        <option key={cat._id} value={cat.name}>{cat.name}</option>
+                      ));
                     })()}
                   </select>
                 </div>
