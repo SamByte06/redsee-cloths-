@@ -17,6 +17,7 @@ const {
   deleteAddress
 } = require('../controllers/userController');
 const { protect } = require('../middleware/authMiddleware');
+const { getPublicKey, subscribePush, unsubscribePush } = require('../controllers/pushController');
 
 router.post('/register', registerUser);
 router.post('/login', loginUser);
@@ -40,6 +41,11 @@ router.post('/recently-viewed/merge', protect, mergeRecentlyViewed);
 router.post('/wishlist', protect, toggleWishlist);
 router.get('/wishlist', protect, getWishlist);
 router.post('/wishlist/merge', protect, mergeWishlist);
+
+// Customer Web Push Notification Routes
+router.get('/push/vapid-key', getPublicKey);
+router.post('/push/subscribe', protect, subscribePush);
+router.post('/push/unsubscribe', protect, unsubscribePush);
 
 // User Reviews Route
 const { getUserReviews } = require('../controllers/reviewController');

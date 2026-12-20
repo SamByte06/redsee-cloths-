@@ -1,4 +1,5 @@
 const prisma = require('../config/prisma');
+const { sendUserPushNotification } = require('../utils/pushService');
 
 const computeProductDerivedFields = (pricing, variants) => {
   const safePricing = { ...(pricing || { originalPrice: 0, discountPercentage: 0, finalPrice: 0 }) };
@@ -194,6 +195,16 @@ const createProduct = async (req, res) => {
         createdBy: req.user.id,
       }
     });
+
+    if (createdProduct.published) {
+      const price = createdProduct.pricing?.finalPrice ?? createdProduct.pricing?.originalPrice ?? '';
+      sendUserPushNotification({
+        title: `New Drop: ${createdProduct.name}`,
+        body: price ? `Now live at ₹${Number(price).toLocaleString('en-IN')}. Tap to shop!` : 'New arrival just dropped on REDSEE STORE!',
+        url: `/product/${createdProduct.id}`,
+        tag: `product-${createdProduct.id}`,
+      }).catch((err) => console.error('User product push error:', err.message));
+    }
 
     res.status(201).json(createdProduct);
   } catch (error) {

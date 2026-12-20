@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useSelector, useDispatch } from 'react-redux';
 import { RootState } from '@/store/store';
 import { setCredentials } from '@/store/authSlice';
+import UserPushToggle from '@/components/UserPushToggle';
 
 export default function SettingsPage() {
   const { user } = useSelector((state: RootState) => state.auth);
@@ -232,6 +233,7 @@ export default function SettingsPage() {
             <h2 className="text-lg font-montserrat font-bold text-zinc-900 dark:text-white">Notifications</h2>
           </div>
           <div className="space-y-4">
+            <UserPushToggle />
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-zinc-800 dark:text-white font-montserrat text-sm">Email Notifications</p>

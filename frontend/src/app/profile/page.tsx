@@ -18,6 +18,7 @@ import {
   Award
 } from 'lucide-react';
 import { optimizeImageUrl } from '@/lib/image';
+import UserPushToggle from '@/components/UserPushToggle';
 
 interface OrderItem {
   product: {
@@ -125,6 +126,7 @@ export default function ProfileDashboard() {
 
   return (
     <div className="pb-24 md:pb-0 space-y-8">
+      <UserPushToggle />
       {/* 1. Welcome & Loyalty Card */}
       <div className="bg-gradient-to-r from-zinc-900 to-black border border-zinc-800 rounded-3xl p-6 md:p-8 text-white relative overflow-hidden shadow-xl">
         <div className="absolute top-0 right-0 w-64 h-64 bg-[#ff0033]/10 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20"></div>

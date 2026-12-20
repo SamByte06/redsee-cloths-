@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { getDashboardStats, getCoAdmins, createCoAdmin, updateCoAdmin, deleteCoAdmin } = require('../controllers/adminController');
+const { getPublicKey, subscribePush, unsubscribePush } = require('../controllers/pushController');
 const { protect, admin, coadmin } = require('../middleware/authMiddleware');
 
 const { 
@@ -44,5 +45,10 @@ router.route('/reviews/:id/toggle-pin')
 
 router.route('/reviews/:id/resolve')
   .put(protect, coadmin, resolveReview);
+
+// Admin Push Notification Routes
+router.get('/push/vapid-key', protect, coadmin, getPublicKey);
+router.post('/push/subscribe', protect, coadmin, subscribePush);
+router.post('/push/unsubscribe', protect, coadmin, unsubscribePush);
 
 module.exports = router;

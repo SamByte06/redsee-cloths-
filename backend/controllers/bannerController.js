@@ -1,4 +1,5 @@
 const prisma = require('../config/prisma');
+const { sendUserPushNotification } = require('../utils/pushService');
 
 const getBanners = async (req, res) => {
   try {
@@ -47,6 +48,15 @@ const createBanner = async (req, res) => {
         endDate: endDate ? new Date(endDate) : null,
       }
     });
+    if (createdBanner.isActive) {
+      sendUserPushNotification({
+        title: createdBanner.title ? `New Offer: ${createdBanner.title}` : 'New Offer on REDSEE STORE!',
+        body: createdBanner.description || 'Check out our latest collection & exclusive deals.',
+        url: createdBanner.linkUrl || '/shop',
+        tag: `banner-${createdBanner.id}`,
+      }).catch((err) => console.error('User banner push error:', err.message));
+    }
+
     res.status(201).json(createdBanner);
   } catch (error) {
     res.status(500).json({ message: 'Server Error' });

@@ -1,4 +1,5 @@
 const prisma = require('../config/prisma');
+const { sendUserPushNotification } = require('../utils/pushService');
 
 const getEvents = async (req, res) => {
   try {
@@ -36,6 +37,15 @@ const createEvent = async (req, res) => {
         isActive: isActive !== undefined ? isActive : true,
       }
     });
+    if (createdEvent.isActive) {
+      sendUserPushNotification({
+        title: `New Event: ${createdEvent.title}`,
+        body: createdEvent.description || 'Tap to check out the latest drop event on REDSEE STORE.',
+        url: createdEvent.link || '/shop',
+        tag: `event-${createdEvent.id}`,
+      }).catch((err) => console.error('User event push error:', err.message));
+    }
+
     res.status(201).json(createdEvent);
   } catch (error) {
     res.status(500).json({ message: 'Server Error', error: error.message });

@@ -1,4 +1,5 @@
 const prisma = require('../config/prisma');
+const { sendAdminPushNotification } = require('../utils/pushService');
 const {
   validateAndCalculate,
   calculateTotals,
@@ -114,6 +115,7 @@ const createOrder = async (req, res) => {
     await decrementStock(validatedItems);
 
     // Notify Admin Panel in real-time (when running with Socket.IO)
+    const customerName = shippingAddress?.name || req.user?.name || 'Customer';
     const io = req.app.get('socketio');
     if (io) {
       io.emit('new_order', {
@@ -121,10 +123,18 @@ const createOrder = async (req, res) => {
         totalAmount: createdOrder.totalAmount,
         paymentMethod: createdOrder.paymentMethod,
         utrNumber: createdOrder.utrNumber,
-        customerName: shippingAddress?.name || 'Customer',
+        customerName,
         createdAt: createdOrder.createdAt,
       });
     }
+
+    // Send Web Push Notification to Admin phone/browsers (even when Chrome is closed)
+    sendAdminPushNotification({
+      title: `New ${createdOrder.paymentMethod} Order #${createdOrder.id}`,
+      body: `${customerName} placed an order for ₹${Number(createdOrder.totalAmount).toLocaleString('en-IN')}`,
+      url: '/admin/orders',
+      orderId: createdOrder.id,
+    }).catch((err) => console.error('Admin push error:', err.message));
 
     res.status(201).json(createdOrder);
   } catch (error) {

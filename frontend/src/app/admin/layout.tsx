@@ -13,6 +13,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { logout } from '@/store/authSlice';
 import api from '@/lib/axios';
 import { getSocket } from '@/lib/socket';
+import AdminPushSubscriber from '@/components/AdminPushSubscriber';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const { user } = useSelector((state: RootState) => state.auth);
@@ -263,6 +264,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
       {/* Main Content */}
       <main className="flex-1 p-4 md:p-8">
+        <AdminPushSubscriber />
         {newOrderAlert && (
           <div className="mb-6 bg-[#111111] text-white border border-[#E30613] rounded px-4 py-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">

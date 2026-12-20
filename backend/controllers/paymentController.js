@@ -2,6 +2,7 @@ const Razorpay = require('razorpay');
 const crypto = require('crypto');
 const prisma = require('../config/prisma');
 const { computeProductDerivedFields } = require('./productController');
+const { sendAdminPushNotification } = require('../utils/pushService');
 
 // Lazy-initialize Razorpay instance (avoids crash if keys aren't configured yet)
 let _razorpayInstance = null;
@@ -327,7 +328,25 @@ const verifyRazorpayPayment = async (req, res) => {
       },
     });
 
-    // 10. Return populated order
+    // 10. Notify Admin (Socket.IO + Web Push) and return populated order
+    const customerName = pendingPayment.shippingAddress?.name || req.user?.name || 'Customer';
+    const io = req.app.get('socketio');
+    if (io) {
+      io.emit('new_order', {
+        _id: createdOrder.id,
+        totalAmount: createdOrder.totalAmount,
+        paymentMethod: 'Razorpay',
+        customerName,
+        createdAt: createdOrder.createdAt,
+      });
+    }
+    sendAdminPushNotification({
+      title: `New Razorpay Order #${createdOrder.id}`,
+      body: `${customerName} paid ₹${Number(createdOrder.totalAmount).toLocaleString('en-IN')}`,
+      url: '/admin/orders',
+      orderId: createdOrder.id,
+    }).catch((err) => console.error('Admin push error:', err.message));
+
     const populatedOrder = await populateOrderProducts(createdOrder);
 
     res.status(201).json({
@@ -435,6 +454,23 @@ const handleWebhook = async (req, res) => {
       });
 
       console.log(`Webhook: Order ${orderId} created from payment.captured event`);
+      const customerName = pendingPayment.shippingAddress?.name || 'Customer';
+      const io = req.app.get('socketio');
+      if (io) {
+        io.emit('new_order', {
+          _id: orderId,
+          totalAmount,
+          paymentMethod: 'Razorpay',
+          customerName,
+          createdAt: new Date(),
+        });
+      }
+      sendAdminPushNotification({
+        title: `New Razorpay Order #${orderId}`,
+        body: `${customerName} paid ₹${Number(totalAmount).toLocaleString('en-IN')}`,
+        url: '/admin/orders',
+        orderId,
+      }).catch((err) => console.error('Webhook admin push error:', err.message));
     }
 
     res.status(200).json({ status: 'ok' });
