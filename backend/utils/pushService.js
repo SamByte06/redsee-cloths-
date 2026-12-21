@@ -1,29 +1,40 @@
-const webpush = require('web-push');
 const prisma = require('../config/prisma');
 
+let webpushModule = null;
 let vapidConfigured = false;
 
-const ensureVapidConfigured = () => {
-  if (vapidConfigured) return true;
+// Dynamic import supports both Node 18 (EC2) and Node 22/24 for ESM-only web-push
+const getWebPush = async () => {
+  if (!webpushModule) {
+    const mod = await import('web-push');
+    webpushModule = mod.default || mod;
+  }
+  return webpushModule;
+};
+
+const ensureVapidConfigured = async () => {
   const publicKey = process.env.VAPID_PUBLIC_KEY ? process.env.VAPID_PUBLIC_KEY.trim() : '';
   const privateKey = process.env.VAPID_PRIVATE_KEY ? process.env.VAPID_PRIVATE_KEY.trim() : '';
   const subject = (process.env.VAPID_SUBJECT || 'mailto:sudhanshu@redsee.com').trim();
 
   if (!publicKey || !privateKey) {
-    return false;
+    return null;
   }
 
-  webpush.setVapidDetails(subject, publicKey, privateKey);
-  vapidConfigured = true;
-  return true;
+  const webpush = await getWebPush();
+  if (!vapidConfigured) {
+    webpush.setVapidDetails(subject, publicKey, privateKey);
+    vapidConfigured = true;
+  }
+  return webpush;
 };
 
 const getVapidPublicKey = () => {
   return process.env.VAPID_PUBLIC_KEY ? process.env.VAPID_PUBLIC_KEY.trim() : '';
 };
 
-const sendPushToSubscriptions = async (subscriptions, payloadObj) => {
-  if (!subscriptions || subscriptions.length === 0) return;
+const sendPushToSubscriptions = async (webpush, subscriptions, payloadObj) => {
+  if (!webpush || !subscriptions || subscriptions.length === 0) return;
 
   const payload = JSON.stringify(payloadObj);
 
@@ -54,7 +65,8 @@ const sendPushToSubscriptions = async (subscriptions, payloadObj) => {
 
 // Sends to ALL admin & coadmin devices (new coadmins automatically receive alerts once they allow notifications)
 const sendAdminPushNotification = async ({ title, body, url = '/admin/orders', orderId = '' }) => {
-  if (!ensureVapidConfigured()) {
+  const webpush = await ensureVapidConfigured();
+  if (!webpush) {
     console.warn('[WebPush] Skipped: VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY not configured');
     return;
   }
@@ -68,7 +80,7 @@ const sendAdminPushNotification = async ({ title, body, url = '/admin/orders', o
       },
     });
 
-    await sendPushToSubscriptions(subscriptions, {
+    await sendPushToSubscriptions(webpush, subscriptions, {
       title,
       body,
       url,
@@ -82,7 +94,8 @@ const sendAdminPushNotification = async ({ title, body, url = '/admin/orders', o
 
 // Sends to subscribed customers for new products, offers, banners, and events
 const sendUserPushNotification = async ({ title, body, url = '/shop', tag = 'redsee-promo' }) => {
-  if (!ensureVapidConfigured()) return;
+  const webpush = await ensureVapidConfigured();
+  if (!webpush) return;
 
   try {
     const subscriptions = await prisma.pushSubscription.findMany({
@@ -93,7 +106,7 @@ const sendUserPushNotification = async ({ title, body, url = '/shop', tag = 'red
       },
     });
 
-    await sendPushToSubscriptions(subscriptions, {
+    await sendPushToSubscriptions(webpush, subscriptions, {
       title,
       body,
       url,
