@@ -268,10 +268,10 @@ export default function ProductDetail({ params }: { params: Promise<{ id: string
             </button>
 
             <div className="flex items-end space-x-3 mb-6">
-              <span className="text-3xl md:text-4xl font-poppins font-bold text-black dark:text-white leading-none">₹{displayPrice}</span>
+              <span className="text-3xl md:text-4xl font-poppins font-bold text-black dark:text-white leading-none">₹{Number(displayPrice).toLocaleString('en-IN')}</span>
               {displayDiscount > 0 && originalPrice > 0 && (
                 <span className="text-lg md:text-xl text-zinc-400 dark:text-gray-500 line-through mb-1">
-                  ₹{originalPrice}
+                  ₹{Number(originalPrice).toLocaleString('en-IN')}
                 </span>
               )}
               {displayDiscount > 0 && (
@@ -362,7 +362,7 @@ export default function ProductDetail({ params }: { params: Promise<{ id: string
               </div>
               <div className="flex items-center space-x-3 text-sm text-zinc-650 dark:text-gray-400 font-poppins bg-zinc-50 dark:bg-white/5 p-4 rounded-xl border border-zinc-200 dark:border-white/5">
                 <ShieldAlert size={20} className="text-[#E30613]" />
-                <span>30-day premium return policy.</span>
+                <span>4-day easy return &amp; replacement policy.</span>
               </div>
             </div>
           </div>

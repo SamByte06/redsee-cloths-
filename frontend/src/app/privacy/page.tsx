@@ -43,6 +43,13 @@ export default function PrivacyPage() {
               All online checkouts are handled through secure payment gateways (like Razorpay). We do not store credit card credentials, pins, or passwords on our servers.
             </p>
           </div>
+
+          <div>
+            <h2 className="text-xl font-bebas text-black dark:text-white tracking-wider mb-3">4. PRODUCT SOURCING &amp; ORDER FULFILLMENT</h2>
+            <p>
+              Our products are specially selected from Meesho and listed on our website at our retail pricing. When a customer places an order on our website, we process the order and personally place it on Meesho through reselling, keeping our retail margin while ensuring the product is delivered directly to the customer.
+            </p>
+          </div>
         </div>
       </div>
     </div>

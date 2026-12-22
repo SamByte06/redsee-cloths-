@@ -7,13 +7,13 @@ interface ProductGridProps {
 
 const ProductGrid = ({ title, products }: ProductGridProps) => {
   return (
-    <section className="py-20 px-6 container mx-auto">
+    <section className="py-10 px-4 md:px-6 max-w-7xl mx-auto">
       {title && (
-        <div className="flex items-end justify-between mb-10 border-b border-white/10 pb-4">
-          <h2 className="text-4xl font-bebas tracking-wider text-white">
+        <div className="flex items-end justify-between mb-10 border-b border-zinc-200 dark:border-white/10 pb-4">
+          <h2 className="text-4xl font-bebas tracking-wider text-zinc-900 dark:text-white">
             {title}
           </h2>
-          <a href="/shop" className="text-sm font-montserrat uppercase tracking-widest text-gray-400 hover:text-[#ff0033] transition-colors">
+          <a href="/shop" className="text-sm font-montserrat uppercase tracking-widest text-zinc-500 dark:text-gray-400 hover:text-[#E30613] transition-colors">
             View All
           </a>
         </div>

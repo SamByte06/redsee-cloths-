@@ -19,7 +19,7 @@ export default function ReturnsPage() {
           <div>
             <h2 className="text-2xl font-bebas text-black dark:text-white tracking-wide mb-4">4-DAY EASY REPLACEMENT POLICY</h2>
             <p>
-              We stand by the quality of our clothing. If you receive an item that is defective, sized incorrectly, or not up to standard, you have **4 days** from the date of delivery to file a replacement request through your profile dashboard.
+              We stand by the quality of our clothing. If you receive an item that is defective, sized incorrectly, or not up to standard, you have <strong>4 days</strong> from the date of delivery to file a replacement request through your profile dashboard.
             </p>
           </div>
 
@@ -50,9 +50,9 @@ export default function ReturnsPage() {
           <div className="pt-6 border-t border-zinc-200 dark:border-white/5">
             <h2 className="text-2xl font-bebas text-black dark:text-white tracking-wide mb-4">HOW TO INITIATE A RETURN</h2>
             <p>
-              1. Log in and navigate to your **Profile Dashboard**.<br />
-              2. Click on **Orders** and select the order containing the items you wish to return.<br />
-              3. Click **Request Return/Replacement** and follow the prompts to select a pickup slot.<br />
+              1. Log in and navigate to your <strong>Profile Dashboard</strong>.<br />
+              2. Click on <strong>Orders</strong> and select the order containing the items you wish to return.<br />
+              3. Click <strong>Request Return/Replacement</strong> and follow the prompts to select a pickup slot.<br />
               4. A courier partner will pick up the item within 48 hours. Once verified at our warehouse, your refund or replacement will be initiated immediately.
             </p>
           </div>

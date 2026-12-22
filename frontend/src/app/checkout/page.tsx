@@ -6,6 +6,7 @@ import { RootState } from "@/store/store";
 import { clearCart } from "@/store/cartSlice";
 import api from "@/lib/axios";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { optimizeImageUrl } from "@/lib/image";
 import QRCode from "qrcode";
 
@@ -117,11 +118,7 @@ export default function Checkout() {
     }
   }, [upiUri, totalAmount]);
 
-  useEffect(() => {
-    if (!user) {
-      router.push('/auth');
-    }
-  }, [user, router]);
+  // Show login prompt instead of silent redirect when unauthenticated
 
   useEffect(() => {
     const fetchAddresses = async () => {
@@ -374,7 +371,39 @@ export default function Checkout() {
     }, 2000);
   };
 
-  if (!user) return null;
+  const formatINR = (val: number) => `₹${Number(val || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+
+  if (!user) {
+    return (
+      <div className="w-full max-w-xl mx-auto px-6 py-20 min-h-screen flex items-center justify-center">
+        <div className="w-full bg-white dark:bg-[#0A0A0A] border border-zinc-200 dark:border-white/10 rounded-2xl p-8 text-center space-y-5 shadow-sm">
+          <div className="w-14 h-14 mx-auto rounded-full bg-[#E30613]/10 flex items-center justify-center">
+            <Lock size={24} className="text-[#E30613]" />
+          </div>
+          <h1 className="text-3xl font-bebas tracking-wide text-black dark:text-white uppercase">
+            Please Log In To Complete Your Order
+          </h1>
+          <p className="text-sm font-poppins text-zinc-600 dark:text-zinc-400">
+            Your cart items are saved safely. Sign in or create an account and you will return straight to checkout.
+          </p>
+          <div className="flex flex-col sm:flex-row gap-3 pt-2">
+            <Link
+              href="/auth?redirect=/checkout"
+              className="flex-1 bg-[#E30613] hover:bg-[#c20510] text-white py-3.5 px-6 rounded-xl font-montserrat font-bold text-xs uppercase tracking-wider transition-colors text-center"
+            >
+              Log In / Sign Up
+            </Link>
+            <Link
+              href="/cart"
+              className="flex-1 border border-zinc-300 dark:border-white/20 text-zinc-700 dark:text-zinc-300 hover:border-black dark:hover:border-white py-3.5 px-6 rounded-xl font-montserrat font-bold text-xs uppercase tracking-wider transition-colors text-center"
+            >
+              Back to Cart
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full max-w-6xl mx-auto px-6 py-12 min-h-screen">
@@ -585,7 +614,7 @@ export default function Checkout() {
                       <input type="radio" name="payment" value="UPI" checked={paymentMethod === 'UPI'} onChange={(e) => setPaymentMethod(e.target.value)} className="accent-[#E30613]" />
                       <div>
                         <span className="font-semibold text-sm text-[#111111] dark:text-white">Pay Online via UPI QR</span>
-                        <p className="text-xs text-[#777777] mt-0.5">Instant dynamic QR for GPay, PhonePe, Paytm (₹{totalAmount.toFixed(2)})</p>
+                        <p className="text-xs text-[#777777] mt-0.5">Instant dynamic QR for GPay, PhonePe, Paytm ({formatINR(totalAmount)})</p>
                       </div>
                     </div>
                     <QrCode size={20} className="text-[#E30613]" />
@@ -631,7 +660,7 @@ export default function Checkout() {
                 <div className="bg-[#F5F5F5] dark:bg-[#161616] border border-[#E5E5E5] dark:border-[#262626] rounded p-6 text-center space-y-5">
                   <div className="space-y-1">
                     <p className="text-[11px] font-bold text-[#777777] uppercase tracking-wider">Exact Amount To Pay</p>
-                    <p className="text-3xl font-bold text-[#E30613]">₹{totalAmount.toFixed(2)}</p>
+                    <p className="text-3xl font-bold text-[#E30613]">{formatINR(totalAmount)}</p>
                   </div>
 
                   {/* Dynamic Scannable UPI QR Code */}
@@ -721,7 +750,7 @@ export default function Checkout() {
                     <div className="flex-1">
                       <h4 className="text-sm font-poppins text-black dark:text-white line-clamp-1">{item.title}</h4>
                       <p className="text-xs text-zinc-500 dark:text-gray-500 font-poppins mt-1">Size: {item.size} | Qty: {item.quantity}</p>
-                      <p className="text-sm font-poppins font-bold text-black dark:text-white mt-1">₹{(item.price * item.quantity).toFixed(2)}</p>
+                      <p className="text-sm font-poppins font-bold text-black dark:text-white mt-1">{formatINR(item.price * item.quantity)}</p>
                     </div>
                   </div>
                 ))}
@@ -730,19 +759,19 @@ export default function Checkout() {
               <div className="border-t border-zinc-200 dark:border-white/10 pt-4 space-y-3 mb-4">
                 <div className="flex justify-between text-sm font-poppins text-zinc-650 dark:text-gray-300">
                   <span>Subtotal</span>
-                  <span>₹{subtotal.toFixed(2)}</span>
+                  <span>{formatINR(subtotal)}</span>
                 </div>
                 <div className="flex justify-between text-sm font-poppins text-zinc-650 dark:text-gray-300">
                   <span>Shipping</span>
-                  <span>{shipping === 0 ? 'Free' : `₹${shipping.toFixed(2)}`}</span>
+                  <span>{shipping === 0 ? 'Free' : formatINR(shipping)}</span>
                 </div>
                 <div className="flex justify-between text-sm font-poppins text-zinc-650 dark:text-gray-300">
                   <span>Tax (8%)</span>
-                  <span>₹{tax.toFixed(2)}</span>
+                  <span>{formatINR(tax)}</span>
                 </div>
                 <div className="border-t border-zinc-200 dark:border-white/10 pt-3 flex justify-between font-poppins font-bold text-black dark:text-white text-lg">
                   <span>Total</span>
-                  <span>₹{totalAmount.toFixed(2)}</span>
+                  <span>{formatINR(totalAmount)}</span>
                 </div>
               </div>
 

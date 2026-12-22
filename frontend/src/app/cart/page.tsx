@@ -11,6 +11,8 @@ export default function Cart() {
   const dispatch = useDispatch();
   const router = useRouter();
   const { cartItems } = useSelector((state: RootState) => state.cart);
+  const { user } = useSelector((state: RootState) => state.auth);
+  const formatINR = (val: number) => `₹${Number(val || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
   const updateQuantity = (item: any, newQuantity: number) => {
     if (newQuantity < 1) return;
@@ -67,7 +69,7 @@ export default function Cart() {
                   </div>
                   <div className="flex-1">
                     <p className="text-xs font-poppins text-zinc-700 dark:text-foreground/80 mb-2">
-                      Add <span className="font-bold text-[#E30613]">₹{(999 - subtotal).toFixed(2)}</span> more to get <span className="font-bold text-black dark:text-white">Free Shipping!</span>
+                      Add <span className="font-bold text-[#E30613]">{formatINR(999 - subtotal)}</span> more to get <span className="font-bold text-black dark:text-white">Free Shipping!</span>
                     </p>
                     <div className="h-1.5 w-full bg-zinc-200 dark:bg-white/10 rounded-full overflow-hidden">
                       <div className="h-full bg-[#E30613] rounded-full" style={{ width: `${Math.min((subtotal / 999) * 100, 100)}%` }}></div>
@@ -87,7 +89,7 @@ export default function Cart() {
                       <p className="text-[10px] md:text-xs font-montserrat uppercase font-bold tracking-widest text-zinc-400 dark:text-gray-500 mb-1">
                         {item.color} | {item.size}
                       </p>
-                      <span className="text-sm md:text-base font-poppins font-bold text-black dark:text-white">₹{item.price.toFixed(2)}</span>
+                      <span className="text-sm md:text-base font-poppins font-bold text-black dark:text-white">{formatINR(item.price)}</span>
                     </div>
                     
                     <div className="flex justify-between items-end mt-4">
@@ -117,27 +119,34 @@ export default function Cart() {
                 <div className="space-y-3 mb-6">
                   <div className="flex justify-between text-sm font-poppins text-zinc-500 dark:text-gray-400">
                     <span>Subtotal</span>
-                    <span className="text-black dark:text-white">₹{subtotal.toFixed(2)}</span>
+                    <span className="text-black dark:text-white">{formatINR(subtotal)}</span>
                   </div>
                   <div className="flex justify-between text-sm font-poppins text-zinc-500 dark:text-gray-400">
                     <span>Estimated Shipping</span>
                     <span className={shipping === 0 ? "text-[#E30613] font-bold" : "text-black dark:text-white"}>
-                      {shipping === 0 ? 'FREE' : `₹${shipping.toFixed(2)}`}
+                      {shipping === 0 ? 'FREE' : formatINR(shipping)}
                     </span>
                   </div>
                   <div className="border-t border-zinc-200 dark:border-white/10 pt-3 mt-3 flex justify-between font-poppins font-bold text-black dark:text-white text-lg">
                     <span>Total</span>
-                    <span>₹{total.toFixed(2)}</span>
+                    <span>{formatINR(total)}</span>
                   </div>
                 </div>
 
                 <div className="mt-6">
-                  <Link href="/checkout">
-                    <button className="w-full bg-[#E30613] text-white py-4 rounded-xl font-montserrat uppercase tracking-wider font-bold text-sm flex items-center justify-center space-x-2 hover:bg-[#c20510] active:scale-[0.98] transition-all group  cursor-pointer">
-                      <span>Checkout Now</span>
-                      <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />
-                    </button>
-                  </Link>
+                  {!user && (
+                    <p className="text-xs font-poppins text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2 mb-3 text-center">
+                      Please log in to complete your order — your cart stays saved.
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => router.push(user ? '/checkout' : '/auth?redirect=/checkout')}
+                    className="w-full bg-[#E30613] text-white py-4 rounded-xl font-montserrat uppercase tracking-wider font-bold text-sm flex items-center justify-center space-x-2 hover:bg-[#c20510] active:scale-[0.98] transition-all group cursor-pointer"
+                  >
+                    <span>{user ? 'Proceed to Checkout' : 'Log In & Proceed to Checkout'}</span>
+                    <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />
+                  </button>
                   <div className="mt-4 flex items-center justify-center space-x-2 text-zinc-500 dark:text-gray-500">
                     <ShieldCheck size={16} />
                     <p className="text-xs font-poppins">Safe &amp; Secure Checkout</p>

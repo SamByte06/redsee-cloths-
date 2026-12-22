@@ -43,19 +43,25 @@ export default function AuthPage() {
   const [mounted, setMounted] = useState(false);
   
   const currentTheme = resolvedTheme || 'dark';
+  const [redirectTo, setRedirectTo] = useState<string | null>(null);
 
   useEffect(() => {
     setMounted(true);
+    const params = new URLSearchParams(window.location.search);
+    const redir = params.get('redirect');
+    const safeRedirect = redir && redir.startsWith('/') && !redir.startsWith('//') ? redir : null;
+    setRedirectTo(safeRedirect);
+
     if (user) {
       if (user.role === 'admin' || user.role === 'coadmin') router.push('/admin');
-      else router.push('/');
+      else router.push(safeRedirect || '/');
     }
   }, [user, router]);
 
   const handleSuccess = (data: any) => {
     dispatch(setCredentials(data));
     if (data.role === 'admin' || data.role === 'coadmin') router.push('/admin');
-    else router.push('/');
+    else router.push(redirectTo || '/');
   };
 
   const handleEmailAuth = async (e: React.FormEvent) => {
@@ -203,6 +209,12 @@ export default function AuthPage() {
              view === 'google_onboarding' ? 'Almost there! Add a few details.' : 'We will send you reset instructions.'}
           </p>
         </div>
+
+        {redirectTo === '/checkout' && (
+          <div className="bg-[#E30613]/10 border border-[#E30613]/30 text-foreground p-3 rounded-lg text-xs mb-5 text-center font-poppins">
+            Please log in to complete your order. Your cart items are saved and ready.
+          </div>
+        )}
 
         {error && (
           <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="bg-red-500/10 border border-red-500/50 text-red-500 p-3 rounded-lg text-sm mb-6 text-center font-poppins">
