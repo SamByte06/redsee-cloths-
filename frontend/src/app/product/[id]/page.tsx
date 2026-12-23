@@ -11,6 +11,7 @@ import { toggleWishlistLocal, toggleWishlistBackend } from "@/store/wishlistSlic
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { optimizeImageUrl } from "@/lib/image";
+import { formatINR } from "@/lib/formatPrice";
 import ProductReviews from "@/components/ProductReviews";
 
 export default function ProductDetail({ params }: { params: Promise<{ id: string }> }) {
@@ -268,10 +269,10 @@ export default function ProductDetail({ params }: { params: Promise<{ id: string
             </button>
 
             <div className="flex items-end space-x-3 mb-6">
-              <span className="text-3xl md:text-4xl font-poppins font-bold text-black dark:text-white leading-none">₹{Number(displayPrice).toLocaleString('en-IN')}</span>
+              <span className="text-3xl md:text-4xl font-poppins font-bold text-black dark:text-white leading-none">{formatINR(displayPrice)}</span>
               {displayDiscount > 0 && originalPrice > 0 && (
                 <span className="text-lg md:text-xl text-zinc-400 dark:text-gray-500 line-through mb-1">
-                  ₹{Number(originalPrice).toLocaleString('en-IN')}
+                  {formatINR(originalPrice)}
                 </span>
               )}
               {displayDiscount > 0 && (

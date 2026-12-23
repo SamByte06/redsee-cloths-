@@ -6,13 +6,13 @@ import { RootState } from "@/store/store";
 import { addToCart, removeFromCart } from "@/store/cartSlice";
 import { useRouter } from "next/navigation";
 import { optimizeImageUrl } from "@/lib/image";
+import { formatINR } from "@/lib/formatPrice";
 
 export default function Cart() {
   const dispatch = useDispatch();
   const router = useRouter();
   const { cartItems } = useSelector((state: RootState) => state.cart);
   const { user } = useSelector((state: RootState) => state.auth);
-  const formatINR = (val: number) => `₹${Number(val || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
   const updateQuantity = (item: any, newQuantity: number) => {
     if (newQuantity < 1) return;

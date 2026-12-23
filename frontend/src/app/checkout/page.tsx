@@ -8,6 +8,7 @@ import api from "@/lib/axios";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { optimizeImageUrl } from "@/lib/image";
+import { formatINR } from "@/lib/formatPrice";
 import QRCode from "qrcode";
 
 export default function Checkout() {
@@ -370,8 +371,6 @@ export default function Checkout() {
       setVerifying(false);
     }, 2000);
   };
-
-  const formatINR = (val: number) => `₹${Number(val || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
   if (!user) {
     return (
